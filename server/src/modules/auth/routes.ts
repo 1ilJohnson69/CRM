@@ -14,6 +14,7 @@ import {
   verifyPassword,
 } from '../../lib/auth.js';
 import { badRequest, unauthorized } from '../../lib/errors.js';
+import { APP_BRANCH_ONLY, memberAppAllowed } from '../app/access.js';
 
 export const authRouter = Router();
 
@@ -70,6 +71,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   if (!user || !ok) throw unauthorized('Incorrect email/phone or password');
   if (!user.is_active) throw unauthorized('This account has been deactivated. Please contact the front desk.');
   if (body.client === 'crm' && user.kind !== 'staff') throw unauthorized('Members sign in through the member app');
+  if (body.client === 'app' && user.kind === 'member' && !(await memberAppAllowed(user.id))) throw unauthorized(APP_BRANCH_ONLY);
 
   await pool.query(`UPDATE users SET last_login_at = now() WHERE id = $1`, [user.id]);
   const tokens = await issueSession(user.id, user.organization_id, body.client, req.get('user-agent'), req.ip);
@@ -85,6 +87,7 @@ authRouter.post('/refresh', async (req, res) => {
     [sha256(refreshToken)],
   );
   if (!session || !session.is_active) throw unauthorized('Session expired');
+  if (session.client === 'app' && !(await memberAppAllowed(session.user_id))) throw unauthorized(APP_BRANCH_ONLY);
   // Rotate: the old refresh token stops working as soon as it is used.
   await pool.query(`UPDATE sessions SET revoked_at = now() WHERE id = $1`, [session.id]);
   const tokens = await issueSession(session.user_id, session.organization_id, session.client, req.get('user-agent'), req.ip);

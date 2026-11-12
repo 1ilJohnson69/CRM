@@ -5,7 +5,7 @@ import type { RequestHandler, Request } from 'express';
 import { config } from '../config.js';
 import { one, query } from '../db/pool.js';
 import { forbidden, unauthorized } from './errors.js';
-import type { Permission } from './permissions.js';
+import { PERMISSIONS, type Permission } from './permissions.js';
 
 export interface AuthContext {
   userId: string;
@@ -72,6 +72,8 @@ export async function loadAuthContext(userId: string): Promise<AuthContext | nul
         [userId],
       )
     ).map((r) => r.permission_key);
+    // The owner always has every permission, including ones added in later versions.
+    if (user.role_key === 'super_admin') permissions = PERMISSIONS.map((p) => p.key);
     branchIds = user.all_branches
       ? (await query(`SELECT id FROM branches WHERE organization_id = $1`, [user.organization_id])).map((r) => r.id)
       : (await query(`SELECT branch_id FROM staff_branches WHERE user_id = $1`, [userId])).map((r) => r.branch_id);

@@ -10,7 +10,7 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
 const shuffle = <T,>(xs: T[]) => [...xs].sort(() => rand() - 0.5);
 
 const TEMPLATES = [
-  ['event_invite', 'Event invitation', 'whatsapp', 'member', null, 'Hi {{first_name}}! {{gym}} {{branch}} is hosting {{event_title}} on {{event_date}}. Spots are limited — register in the Forge app or at the front desk.'],
+  ['event_invite', 'Event invitation', 'whatsapp', 'member', null, 'Hi {{first_name}}! {{gym}} {{branch}} is hosting {{event_title}} on {{event_date}}. Spots are limited — register in the LYFT GO app or at the front desk.'],
   ['promo_offer', 'Promotional offer', 'any', 'any', 'An offer for you — {{gym}}', 'Hi {{first_name}}, use code {{offer_code}} at {{gym}} {{branch}} before {{offer_valid_until}} for a special price on your next plan.'],
   ['class_reminder', 'Class reminder', 'any', 'member', null, 'Hi {{first_name}}, reminder: your class at {{gym}} {{branch}} is coming up. Cancel in the app if you can’t make it.'],
   ['appointment_reminder', 'Appointment reminder', 'any', 'member', null, 'Hi {{first_name}}, a reminder about your appointment at {{gym}} {{branch}}. Call {{branch_phone}} to reschedule.'],
@@ -19,7 +19,7 @@ const TEMPLATES = [
 // title, type, description, days from today, hour, hours long, capacity, price, member price, points, guests
 const EVENTS: [string, string, string, number, number, number, number | null, number, number | null, number, boolean][] = [
   ['Deadlift Technique Workshop', 'workshop', 'Hinge mechanics, bracing and setup with our head coach. Bring a notebook.', -52, 10, 2, 20, 499, 299, 50, true],
-  ['Forge Anniversary 5K', 'special', 'A community run around the neighbourhood, followed by breakfast at the gym.', -40, 6, 3, 150, 0, null, 150, true],
+  ['LYFT GO Anniversary 5K', 'special', 'A community run around the neighbourhood, followed by breakfast at the gym.', -40, 6, 3, 150, 0, null, 150, true],
   ['Nutrition 101 Seminar', 'seminar', 'Protein, carbs and portion sizes for Indian diets — with Q&A.', -24, 18, 1.5, 40, 0, null, 50, true],
   ['Summer Shred Challenge · finale', 'challenge', 'Weigh-ins, before/afters and prizes for the 6-week challenge.', -9, 18, 2, 60, 999, 699, 300, false],
   ['Mobility Masterclass', 'workshop', 'Hips, thoracic spine and shoulders — fix the stiffness that holds back your lifts.', 3, 8, 2, 15, 399, 249, 50, true],
@@ -97,7 +97,7 @@ export async function seedAdvanced() {
           const [inv] = await q(
             `INSERT INTO invoices (organization_id, branch_id, member_id, customer_name, customer_phone, invoice_number, issue_date, subtotal, tax, total, amount_paid, status, created_by, source, created_at)
              VALUES ($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,$11,$12,'crm',$13) RETURNING id`,
-            [org.id, b.id, person.memberId, person.memberId ? null : person.guest, docNo('FRG', 'invoice', issue), issue, gross, tax, fee, paid ? fee : 0, paid ? 'paid' : 'pending', admin.id, regAt],
+            [org.id, b.id, person.memberId, person.memberId ? null : person.guest, docNo('LYFT', 'invoice', issue), issue, gross, tax, fee, paid ? fee : 0, paid ? 'paid' : 'pending', admin.id, regAt],
           );
           await q(
             `INSERT INTO invoice_items (invoice_id, item_type, description, quantity, unit_price, tax_rate, tax, amount, event_registration_id) VALUES ($1,'event',$2,1,$3,18,$4,$5,$6)`,
@@ -160,7 +160,7 @@ export async function seedAdvanced() {
           const [log] = await q(
             `INSERT INTO communication_logs (organization_id, branch_id, lead_id, member_id, channel, direction, body, status, provider, recipient, campaign_id, promotional, logged_by, created_at, sent_at)
              VALUES ($1,$2,$3,$4,$5,'outbound',$6,$7,$8,$9,$10,true,$11,$12,$12) RETURNING id`,
-            [org.id, subj.row.branch_id, r.lead_id, r.member_id, ch, render(cp.body, subj.vars), status, ch === 'push' ? 'Forge Member App' : 'manual', to, row.id, admin.id, sentAt],
+            [org.id, subj.row.branch_id, r.lead_id, r.member_id, ch, render(cp.body, subj.vars), status, ch === 'push' ? 'LYFT GO app' : 'manual', to, row.id, admin.id, sentAt],
           );
           await q(`INSERT INTO campaign_recipients (campaign_id, member_id, lead_id, channel, status, communication_log_id, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
             [row.id, r.member_id, r.lead_id, ch, status, log.id, sentAt]);

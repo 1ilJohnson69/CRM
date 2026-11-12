@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DoorOpen, LogIn, LogOut, Search } from 'lucide-react';
+import { DoorOpen, Fingerprint, LogIn, LogOut, Search } from 'lucide-react';
 import { api, ApiError, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useToast } from '../../lib/ui';
+import { useDebounced, useToast } from '../../lib/ui';
 import { number } from '../../lib/format';
 import { Button, Card, Empty, Pagination, Segmented, Skeleton, Tabs } from '../../components/ui';
 import { Bars, Heatmap } from '../../components/charts';
 import { timeLabel, ymd } from './common';
+import { BiometricPanel } from './BiometricPanel';
 
-export const METHOD_LABEL: Record<string, string> = { front_desk: 'Front desk', qr: 'QR', member_id: 'Member ID', app: 'App', access_control: 'Gate' };
+export const METHOD_LABEL: Record<string, string> = { front_desk: 'Front desk', qr: 'QR', member_id: 'Member ID', app: 'App', access_control: 'Gate', biometric: 'Fingerprint' };
 const hourLabel = (h: number | null) => (h === null ? '—' : `${h === 12 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`);
 
 export function AttendanceAnalytics({ compact }: { compact?: boolean }) {
@@ -82,30 +83,44 @@ function Live() {
   );
 }
 
+const duration = (mins: number | null) => (mins == null ? null : mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`);
+
+/** Every visit with its entry and exit time — from the fingerprint scanner, the desk or the app. */
 function Log() {
   const [day, setDay] = useState(ymd(new Date()));
-  const [status, setStatus] = useState('');
+  const [view, setView] = useState<'all' | 'biometric' | 'inside' | 'denied'>('all');
+  const [q, setQ] = useState('');
+  const term = useDebounced(q.trim());
   const [page, setPage] = useState(1);
-  const { data } = useQuery({ queryKey: ['attendance', day, status, page], queryFn: () => api.get<Paged<any>>('/attendance', { date: day, status: status || undefined, page, pageSize: 40 }), placeholderData: keepPreviousData });
+  const filters = {
+    date: day, search: term || undefined, page, pageSize: 40,
+    method: view === 'biometric' ? 'biometric' : undefined, inside: view === 'inside' ? true : undefined, status: view === 'denied' ? 'denied' : undefined,
+  };
+  const { data } = useQuery({ queryKey: ['attendance', filters], queryFn: () => api.get<Paged<any>>('/attendance', filters), placeholderData: keepPreviousData, refetchInterval: 30_000 });
+  const reset = () => setPage(1);
   return (
     <section className="card">
       <div className="toolbar">
-        <input className="input" type="date" style={{ width: 170 }} value={day} onChange={(e) => { setDay(e.target.value); setPage(1); }} aria-label="Date" />
-        <div className="chips">{[['', 'All'], ['allowed', 'Allowed'], ['override', 'Overrides'], ['denied', 'Denied']].map(([k, l]) => <button key={k} className={`chip ${status === k ? 'on' : ''}`} onClick={() => { setStatus(k); setPage(1); }}>{l}</button>)}</div>
+        <input className="input" type="date" style={{ width: 170 }} value={day} onChange={(e) => { setDay(e.target.value); reset(); }} aria-label="Date" />
+        <div className="search-box" style={{ maxWidth: 260 }}><Search /><input value={q} onChange={(e) => { setQ(e.target.value); reset(); }} placeholder="Member name or ID" /></div>
+        <div className="chips">{([['all', 'All visits'], ['biometric', 'Fingerprint'], ['inside', 'Still inside'], ['denied', 'Denied']] as const).map(([k, l]) => <button key={k} className={`chip ${view === k ? 'on' : ''}`} onClick={() => { setView(k); reset(); }}>{l}</button>)}</div>
       </div>
       <div className="table-wrap">
-        {!data ? <div style={{ padding: 20 }}><Skeleton h={300} /></div> : !data.data.length ? <Empty icon={<Search size={20} />} title="No check-ins on this day" /> : (
+        {!data ? <div style={{ padding: 20 }}><Skeleton h={300} /></div> : !data.data.length ? <Empty icon={<Search size={20} />} title="No visits match" /> : (
           <table className="tbl">
-            <thead><tr><th>In</th><th>Out</th><th>Member</th><th>Method</th><th>Result</th><th className="hide-sm">Branch</th><th className="hide-sm">Recorded by</th></tr></thead>
+            <thead><tr><th>Member</th><th>Entry</th><th>Exit</th><th>Time inside</th><th>Recorded by</th><th>Result</th><th className="hide-sm">Branch</th></tr></thead>
             <tbody>{data.data.map((a) => (
               <tr key={a.id}>
-                <td className="num" style={{ fontWeight: 700 }}>{timeLabel(a.checked_in_at)}</td>
-                <td className="num muted">{a.checked_out_at ? timeLabel(a.checked_out_at) : '—'}</td>
-                <td><Link to={`/members/${a.member_id}`} style={{ fontWeight: 700 }}>{a.member_name}</Link> <span className="faint">{a.member_code}</span></td>
-                <td className="muted">{METHOD_LABEL[a.method]}</td>
-                <td>{a.status === 'allowed' ? <span className="badge success">Allowed</span> : <span className={`badge ${a.status === 'override' ? 'warning' : 'danger'}`}>{a.status === 'override' ? 'Override' : 'Denied'}</span>}{a.reason && <span className="faint" style={{ fontSize: 12 }}> {a.reason}</span>}</td>
+                <td><Link to={`/members/${a.member_id}`} style={{ fontWeight: 700 }}>{a.member_name}</Link><div className="faint" style={{ fontSize: 12 }}>{a.member_code}</div></td>
+                <td className="num"><span className="row" style={{ gap: 6, fontWeight: 700 }}><LogIn size={14} style={{ color: 'var(--success)' }} />{timeLabel(a.checked_in_at)}</span></td>
+                <td className="num">{a.checked_out_at
+                  ? <span className="row" style={{ gap: 6, fontWeight: 700 }}><LogOut size={14} style={{ color: 'var(--info)' }} />{timeLabel(a.checked_out_at)}</span>
+                  : a.status === 'denied' ? <span className="faint">—</span>
+                  : new Date(a.checked_in_at).toDateString() === new Date().toDateString() ? <span className="badge success">Inside</span> : <span className="faint">No exit punch</span>}</td>
+                <td className="num muted">{duration(a.minutes) ?? '—'}</td>
+                <td className="muted">{a.method === 'biometric' ? <span className="row" style={{ gap: 6 }}><Fingerprint size={14} />{a.device ?? 'Fingerprint'}</span> : <>{METHOD_LABEL[a.method]}{a.recorded_by_name ? ` · ${a.recorded_by_name}` : ''}</>}</td>
+                <td>{a.status === 'allowed' ? <span className="badge success">Allowed</span> : <span className={`badge ${a.status === 'override' ? 'warning' : 'danger'}`}>{a.status === 'override' ? 'Override' : 'Denied'}</span>}{a.reason && <div className="faint" style={{ fontSize: 12 }}>{a.reason}</div>}</td>
                 <td className="muted hide-sm">{a.branch_name}</td>
-                <td className="muted hide-sm">{a.recorded_by_name ?? '—'}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -162,15 +177,16 @@ export function StaffClock() {
 
 export function AttendancePage() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as 'live' | 'log' | 'analytics' | 'staff') ?? 'live';
+  const tab = (params.get('tab') as 'live' | 'log' | 'analytics' | 'staff' | 'devices') ?? 'live';
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Attendance</h1><div className="sub">Every entry — desk, QR or app — including denied attempts.</div></div>
+      <div className="page-head"><div><h1>Attendance</h1><div className="sub">Every entry and exit — fingerprint scanner, desk, QR or app — including denied attempts.</div></div>
         <div className="actions"><Link className="btn primary" to="/front-desk"><DoorOpen />Open front desk</Link></div></div>
-      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'live', label: 'Today' }, { key: 'log', label: 'Log' }, { key: 'analytics', label: 'Analytics' }, { key: 'staff', label: 'Staff' }]} />
+      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'live', label: 'Today' }, { key: 'log', label: 'Entry & exit log' }, { key: 'analytics', label: 'Analytics' }, { key: 'devices', label: 'Fingerprint scanners' }, { key: 'staff', label: 'Staff' }]} />
       {tab === 'live' && <Live />}
       {tab === 'log' && <Log />}
       {tab === 'analytics' && <AttendanceAnalytics />}
+      {tab === 'devices' && <BiometricPanel />}
       {tab === 'staff' && <StaffClock />}
     </div>
   );

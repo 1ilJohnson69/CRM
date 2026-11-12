@@ -75,6 +75,16 @@ export const expensesRouter = Router();
 
 // ------------------------------------------------------------- categories ----
 
+/** Names previously paid, suggested in the "Paid to" field. */
+expensesRouter.get('/vendors', can('expenses.read'), async (req, res) => {
+  const rows = await query(
+    `SELECT vendor AS name, count(*) AS n FROM expenses WHERE organization_id = $1 AND vendor IS NOT NULL AND employee_id IS NULL
+      GROUP BY vendor ORDER BY count(*) DESC, vendor LIMIT 200`,
+    [auth(req).orgId],
+  );
+  res.json(rows.map((r) => ({ id: r.name, name: r.name })));
+});
+
 expensesRouter.get('/categories', can('expenses.read'), async (req, res) => {
   await ensureExpenseCategories(pool, auth(req).orgId);
   res.json(await query(

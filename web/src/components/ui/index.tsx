@@ -11,7 +11,7 @@ export function Button({
   variant, size, loading, icon, children, className, ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger'; size?: 'sm' | 'lg'; loading?: boolean; icon?: ReactNode }) {
   return (
-    <button className={clsx('btn', variant, size, className)} disabled={loading || rest.disabled} {...rest}>
+    <button className={clsx('btn', variant, size, !children && 'icon-only', className)} disabled={loading || rest.disabled} {...rest}>
       {loading ? <Loader2 className="spin" /> : icon}
       {children}
     </button>

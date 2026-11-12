@@ -5,7 +5,7 @@ import { assertBranch, auth, branchScope, can, hashPassword, temporaryPassword }
 import { createMember, memberCreateSchema, profileFields } from './service.js';
 import { compileRules, segmentRules } from '../crm/segments.js';
 import { audit } from '../../lib/audit.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { paginationSchema, paged, uuid } from '../../lib/http.js';
 
 export const membersRouter = Router();
@@ -42,7 +42,7 @@ membersRouter.get('/', can('members.read'), async (req, res) => {
   params.push(q.pageSize, (q.page - 1) * q.pageSize);
 
   const rows = await query(
-    `SELECT m.id, m.member_code, u.full_name, u.phone, u.email, u.avatar_url, m.gender, m.join_date,
+    `SELECT m.id, m.member_code, m.branch_id, m.biometric_id, u.full_name, u.phone, u.email, u.avatar_url, m.gender, m.join_date,
             b.name AS branch_name, cm.plan_name, cm.status, cm.end_date, cm.days_remaining,
             bal.outstanding, bal.lifetime_value, su.full_name AS assigned_staff, vs.last_visit_at, vs.visits_30d,
             count(*) OVER() AS total_count
@@ -70,7 +70,7 @@ async function loadMember(req: Parameters<typeof auth>[0], id: string) {
   const member = await one(
     `SELECT m.*, u.full_name, u.email, u.phone, u.avatar_url, u.is_active AS app_active, u.last_login_at,
             (u.password_hash IS NOT NULL) AS has_app_access, u.must_change_password,
-            b.name AS branch_name, su.full_name AS assigned_staff
+            b.name AS branch_name, b.app_enabled AS branch_app_enabled, su.full_name AS assigned_staff
        FROM members m JOIN users u ON u.id = m.user_id JOIN branches b ON b.id = m.branch_id
        LEFT JOIN users su ON su.id = m.assigned_staff_id
       WHERE m.id = $1 AND m.organization_id = $2`,
@@ -114,6 +114,13 @@ membersRouter.patch('/:id', can('members.write'), async (req, res) => {
   const body = z.object(profileFields).partial().extend({ branchId: uuid.optional() }).parse(req.body);
   const before = await loadMember(req, id);
   if (body.branchId) assertBranch(req, body.branchId);
+  if (body.biometricId) {
+    const taken = await one(
+      `SELECT u.full_name FROM members x JOIN users u ON u.id = x.user_id WHERE x.branch_id = $1 AND x.biometric_id = $2 AND x.id <> $3`,
+      [body.branchId ?? before.branch_id, body.biometricId, id],
+    );
+    if (taken) throw conflict(`Fingerprint no. ${body.biometricId} already belongs to ${taken.full_name}`);
+  }
 
   await tx(async (c) => {
     await c.query(
@@ -124,6 +131,7 @@ membersRouter.patch('/:id', can('members.write'), async (req, res) => {
     const map: Record<string, string> = {
       dateOfBirth: 'date_of_birth', gender: 'gender', address: 'address', emergencyContactName: 'emergency_contact_name',
       emergencyContactPhone: 'emergency_contact_phone', source: 'source', notes: 'notes', assignedStaffId: 'assigned_staff_id', branchId: 'branch_id',
+      biometricId: 'biometric_id',
     };
     const sets: string[] = [];
     const params: unknown[] = [id];
@@ -201,6 +209,7 @@ membersRouter.get('/:id/activity', can('members.read'), async (req, res) => {
 membersRouter.post('/:id/credentials', can('members.credentials'), async (req, res) => {
   const id = uuid.parse(req.params.id);
   const member = await loadMember(req, id);
+  if (!member.branch_app_enabled) throw badRequest(`The LYFT GO app isn't switched on for ${member.branch_name} members`);
   if (!member.email && !member.phone) throw badRequest('Add an email or phone number first');
   const password = temporaryPassword();
   await tx(async (c) => {

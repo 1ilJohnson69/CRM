@@ -98,7 +98,7 @@ export function IntegrationsPage() {
         <section key={c.channel} className="card card-pad stack" style={{ gap: 10 }}>
           <div className="row between"><b className="row" style={{ gap: 8 }}>{CH[c.channel].icon}{CH[c.channel].label}</b>
             <span className={`badge ${c.connected ? 'success' : 'warning'}`}>{c.mode === 'in_app' ? 'Built in' : c.connected ? 'Connected' : 'Manual'}</span></div>
-          <div className="muted" style={{ fontSize: 13 }}>{c.mode === 'in_app' ? 'Delivered instantly to the Forge member app.' : c.connected ? `Sending through ${c.provider}.` : 'No gateway yet — messages wait in the outbox and staff send them from their phone.'}</div>
+          <div className="muted" style={{ fontSize: 13 }}>{c.mode === 'in_app' ? 'Delivered instantly to the LYFT GO app.' : c.connected ? `Sending through ${c.provider}.` : 'No gateway yet — messages wait in the outbox and staff send them from their phone.'}</div>
           <div className="row wrap faint" style={{ fontSize: 12.5, gap: 12 }}><span><b style={{ color: 'var(--text)' }}>{c.sent_7d}</b> sent · 7d</span><span><b style={{ color: c.queued ? 'var(--warning)' : 'var(--text)' }}>{c.queued}</b> waiting</span>{c.failed_7d > 0 && <span style={{ color: 'var(--danger)' }}>{c.failed_7d} failed</span>}</div>
           {can('automations.manage') && <Button size="sm" icon={<PlugZap />} onClick={() => setTest({ channel: c.channel })}>Send a test</Button>}
         </section>

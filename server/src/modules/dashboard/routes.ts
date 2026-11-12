@@ -103,14 +103,17 @@ dashboardRouter.get('/summary', can('dashboard.view'), async (req, res) => {
   ]);
 
   const activeValues = activeSeries.map((r) => Number(r.value));
+  // Revenue and money owed are for the owner (finance.insights); other staff get the operational figures only.
+  const finance = auth(req).permissions.has('finance.insights');
   res.json({
+    finance,
     activeMembers: {
       value: Number(active!.active),
       frozen: Number(active!.frozen),
       change: pct(activeValues.at(-1)!, activeValues.at(-5) ?? 0),
       series: activeValues,
     },
-    revenue: {
+    revenue: !finance ? null : {
       value: revenue!.last_30,
       change: pct(revenue!.last_30, revenue!.prior_30),
       today: revenue!.today,
@@ -135,12 +138,12 @@ dashboardRouter.get('/summary', can('dashboard.view'), async (req, res) => {
       change: pct(Number(visits!.today), Number(visits!.same_time_last_week)),
       series: visitSeries.map((r) => Number(r.value)),
     },
-    renewalsDue: { value: Number(renewals!.week), today: Number(renewals!.today), atStake: renewals!.week_value },
-    outstanding: { value: outstanding!.amount, invoices: Number(outstanding!.invoices) },
+    renewalsDue: { value: Number(renewals!.week), today: Number(renewals!.today), atStake: finance ? renewals!.week_value : null },
+    outstanding: !finance ? null : { value: outstanding!.amount, invoices: Number(outstanding!.invoices) },
   });
 });
 
-dashboardRouter.get('/revenue', can('dashboard.view'), async (req, res) => {
+dashboardRouter.get('/revenue', can('dashboard.view', 'finance.insights'), async (req, res) => {
   const { days } = z.object({ days: z.coerce.number().int().refine((d) => [7, 30, 90, 365].includes(d)).default(30) }).parse(req.query);
   const bucket = days === 365 ? 'month' : 'day';
   const scope = [auth(req).orgId, branchScope(req), days];
@@ -234,7 +237,7 @@ dashboardRouter.get('/activity', can('dashboard.view'), async (req, res) => {
   res.json(rows);
 });
 
-dashboardRouter.get('/staff', can('dashboard.view'), async (req, res) => {
+dashboardRouter.get('/staff', can('dashboard.view', 'finance.insights'), async (req, res) => {
   const rows = await query(
     `WITH pay AS (
        SELECT collected_by AS user_id, sum(amount) AS collected, count(*) AS collections

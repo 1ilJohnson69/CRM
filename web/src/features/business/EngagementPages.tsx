@@ -41,7 +41,7 @@ export function AwardPointsDialog({ member, onClose }: { member?: MemberPick | n
           <Field label="Points"><input className="input num" type="number" min={1} value={points} onChange={(e) => setPoints(e.target.value === '' ? '' : Math.abs(Number(e.target.value)))} /></Field>
           {reason === 'manual' && <Field label="Direction"><select className="select" value={deduct ? 'd' : 'a'} onChange={(e) => setDeduct(e.target.value === 'd')}><option value="a">Add</option><option value="d">Deduct</option></select></Field>}
         </div>
-        <Field label="Description" hint="Shown to the member in their app"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Forge Anniversary 5K — finisher" /></Field>
+        <Field label="Description" hint="Shown to the member in their app"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="LYFT GO Anniversary 5K — finisher" /></Field>
       </div>
     </Dialog>
   );

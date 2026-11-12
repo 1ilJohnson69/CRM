@@ -26,6 +26,8 @@ export const profileFields = {
   source: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
   assignedStaffId: uuid.optional().nullable(),
+  /** User number the member is enrolled under on the branch's fingerprint scanner. */
+  biometricId: z.string().trim().max(20).optional().nullable().transform((v) => v || null),
 };
 
 export const memberCreateSchema = z.object({
@@ -61,7 +63,13 @@ export async function createMember(c: PoolClient, req: Request, body: MemberCrea
   if (body.membership?.payment && !auth(req).permissions.has('payments.create')) throw badRequest('You cannot record payments');
 
   const orgId = auth(req).orgId;
-  const tempPassword = body.issueAppAccess ? temporaryPassword() : null;
+  if (body.biometricId) {
+    const taken = await one(`SELECT 1 FROM members WHERE branch_id = $1 AND biometric_id = $2`, [body.branchId, body.biometricId], c);
+    if (taken) throw badRequest(`Fingerprint no. ${body.biometricId} is already used at this branch`);
+  }
+  const branch = await one(`SELECT app_enabled FROM branches WHERE id = $1`, [body.branchId], c);
+  // App credentials only for members of app-enabled branches (LYFT).
+  const tempPassword = body.issueAppAccess && branch?.app_enabled ? temporaryPassword() : null;
   const user = await one(
     `INSERT INTO users (organization_id, kind, full_name, email, phone, password_hash, must_change_password)
      VALUES ($1,'member',$2,$3,$4,$5,true) RETURNING id`,
@@ -72,11 +80,11 @@ export async function createMember(c: PoolClient, req: Request, body: MemberCrea
   const memberCode = `M${String(10000 + seq)}`;
   const member = await one(
     `INSERT INTO members (user_id, organization_id, branch_id, member_code, date_of_birth, gender, address,
-                          emergency_contact_name, emergency_contact_phone, join_date, source, notes, assigned_staff_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10::date, current_date),$11,$12,$13) RETURNING *`,
+                          emergency_contact_name, emergency_contact_phone, join_date, source, notes, assigned_staff_id, biometric_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10::date, current_date),$11,$12,$13,$14) RETURNING *`,
     [user!.id, orgId, body.branchId, memberCode, body.dateOfBirth ?? null, body.gender ?? null, body.address ?? null,
       body.emergencyContactName ?? null, body.emergencyContactPhone ?? null, body.joinDate ?? null, body.source ?? null,
-      body.notes ?? null, body.assignedStaffId ?? null],
+      body.notes ?? null, body.assignedStaffId ?? null, body.biometricId ?? null],
     c,
   );
   await audit(c, req, {

@@ -29,7 +29,7 @@ export function CredentialsCard({ login, password }: { login: string; password: 
 
 const blank = {
   fullName: '', phone: '', email: '', dateOfBirth: '', gender: '', address: '', emergencyContactName: '', emergencyContactPhone: '',
-  source: 'Walk-in', notes: '', branchId: '', assignedStaffId: '',
+  source: 'Walk-in', notes: '', branchId: '', assignedStaffId: '', biometricId: '',
 };
 
 export function MemberFormDialog({ edit, onClose }: { edit?: any; onClose: () => void }) {
@@ -42,7 +42,7 @@ export function MemberFormDialog({ edit, onClose }: { edit?: any; onClose: () =>
       ? {
           ...blank, fullName: edit.full_name, phone: edit.phone ?? '', email: edit.email ?? '', dateOfBirth: edit.date_of_birth ?? '', gender: edit.gender ?? '',
           address: edit.address ?? '', emergencyContactName: edit.emergency_contact_name ?? '', emergencyContactPhone: edit.emergency_contact_phone ?? '',
-          source: edit.source ?? '', notes: edit.notes ?? '', branchId: edit.branch_id, assignedStaffId: edit.assigned_staff_id ?? '',
+          source: edit.source ?? '', notes: edit.notes ?? '', branchId: edit.branch_id, assignedStaffId: edit.assigned_staff_id ?? '', biometricId: edit.biometric_id ?? '',
         }
       : { ...blank, branchId: branch !== 'all' ? branch : me?.branches[0]?.id ?? '' },
   );
@@ -69,7 +69,7 @@ export function MemberFormDialog({ edit, onClose }: { edit?: any; onClose: () =>
       const profile = {
         fullName: f.fullName, phone: f.phone, email: f.email || null, dateOfBirth: f.dateOfBirth || null, gender: f.gender || null,
         address: f.address || null, emergencyContactName: f.emergencyContactName || null, emergencyContactPhone: f.emergencyContactPhone || null,
-        source: f.source || null, notes: f.notes || null, assignedStaffId: f.assignedStaffId || null,
+        source: f.source || null, notes: f.notes || null, assignedStaffId: f.assignedStaffId || null, biometricId: f.biometricId.trim() || null,
       };
       if (edit) return api.patch<any>(`/members/${edit.id}`, { ...profile, branchId: f.branchId });
       return api.post<any>('/members', {
@@ -134,6 +134,7 @@ export function MemberFormDialog({ edit, onClose }: { edit?: any; onClose: () =>
           <Field label="Address" className="full"><input className="input" value={f.address} onChange={set('address')} /></Field>
           <Field label="Emergency contact"><input className="input" value={f.emergencyContactName} onChange={set('emergencyContactName')} placeholder="Name" /></Field>
           <Field label="Emergency phone"><input className="input" value={f.emergencyContactPhone} onChange={set('emergencyContactPhone')} inputMode="tel" /></Field>
+          <Field label="Fingerprint no." hint="The user number they're enrolled under on this branch's scanner"><input className="input" value={f.biometricId} onChange={set('biometricId')} inputMode="numeric" placeholder="e.g. 145" /></Field>
           <Field label="How did they hear about us?">
             <select className="select" value={f.source} onChange={set('source')}>
               {['Walk-in', 'Instagram', 'Referral', 'Website', 'Google', 'Corporate tie-up', 'Other'].map((s) => <option key={s}>{s}</option>)}

@@ -12,6 +12,7 @@ import { membersRouter } from './modules/members/routes.js';
 import { membershipsRouter, plansRouter } from './modules/memberships/routes.js';
 import { invoicesRouter, paymentsRouter } from './modules/billing/routes.js';
 import { dashboardRouter } from './modules/dashboard/routes.js';
+import { insightsRouter } from './modules/dashboard/insights.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { commonRouter } from './modules/common/routes.js';
 import { appRouter } from './modules/app/routes.js';
@@ -22,8 +23,9 @@ import { attendanceRouter } from './modules/ops/attendance.js';
 import { classesRouter } from './modules/ops/classes.js';
 import { appointmentsRouter, ptRouter } from './modules/ops/appointments.js';
 import { fitnessRouter } from './modules/fitness/routes.js';
-import { inventoryRouter } from './modules/business/inventory.js';
-import { posRouter } from './modules/business/pos.js';
+import { outletsRouter } from './modules/outlets/routes.js';
+import { announcementsRouter } from './modules/announcements/routes.js';
+import { biometricRouter, bridgeRouter, iclockRouter } from './modules/biometric/routes.js';
 import { expensesRouter } from './modules/business/expenses.js';
 import { employeesRouter } from './modules/business/employees.js';
 import { loyaltyRouter, referralsRouter } from './modules/engagement/routes.js';
@@ -37,6 +39,8 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: config.corsOrigin }));
+// Fingerprint scanners (ZKTeco / eSSL push protocol) talk plain text at /iclock, outside /api.
+app.use('/iclock', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }), iclockRouter);
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }));
 
@@ -46,6 +50,8 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/me', authenticate, appRouter);
+// Gym-PC bridge programs forward fingerprint punches with a per-device key.
+app.use('/api/biometric-bridge', bridgeRouter);
 
 const staff = express.Router();
 staff.use(authenticate, requireStaff);
@@ -54,6 +60,7 @@ staff.use('/plans', plansRouter);
 staff.use('/memberships', membershipsRouter);
 staff.use('/payments', paymentsRouter);
 staff.use('/invoices', invoicesRouter);
+staff.use('/dashboard/insights', insightsRouter);
 staff.use('/dashboard', dashboardRouter);
 staff.use('/admin', adminRouter);
 staff.use('/leads', leadsRouter);
@@ -66,8 +73,9 @@ staff.use('/classes', classesRouter);
 staff.use('/appointments', appointmentsRouter);
 staff.use('/pt', ptRouter);
 staff.use('/fitness', fitnessRouter);
-staff.use('/inventory', inventoryRouter);
-staff.use('/pos', posRouter);
+staff.use('/outlets', outletsRouter);
+staff.use('/announcements', announcementsRouter);
+staff.use('/biometric', biometricRouter);
 staff.use('/expenses', expensesRouter);
 staff.use('/employees', employeesRouter);
 staff.use('/loyalty', loyaltyRouter);
@@ -87,4 +95,4 @@ app.use(errorHandler);
 
 await migrate();
 scheduleJobs();
-app.listen(config.port, () => console.log(`Forge API listening on :${config.port}`));
+app.listen(config.port, () => console.log(`LYFT GO API listening on :${config.port}`));

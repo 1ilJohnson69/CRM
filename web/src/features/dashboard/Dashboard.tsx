@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle, Ban, CalendarClock, CalendarPlus, CheckCircle2, Clock, Contact, CreditCard, Hourglass, IndianRupee, LineChart, Phone,
-  PieChart, PhoneCall, RefreshCw, ScanLine, Snowflake, TrendingUp, UserPlus, Users, Wallet, XCircle, Activity as ActivityIcon, Receipt, Award, MessageCircle,
+  PieChart, PhoneCall, RefreshCw, ArrowUpRight, ScanLine, Snowflake, TrendingUp, UserPlus, Users, Wallet, XCircle, Activity as ActivityIcon, Receipt, Award, MessageCircle,
 } from 'lucide-react';
 import { api, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -16,24 +16,36 @@ import { FollowUpRow } from '../crm/FollowUpsPage';
 import { AttendanceAnalytics } from '../ops/AttendancePage';
 import { AppointmentDialog, APPT_LABEL, timeLabel } from '../ops/common';
 import { useActions } from '../actions';
+import { InsightPanel, type InsightKind } from './InsightPanel';
 
 interface Summary {
+  /** Whether this person sees revenue and money owed (owner). */
+  finance: boolean;
   activeMembers: { value: number; frozen: number; change: number; series: number[] };
-  revenue: { value: number; change: number; today: number; todayCount: number; series: number[] };
+  revenue: { value: number; change: number; today: number; todayCount: number; series: number[] } | null;
   newMembers: { value: number; change: number; series: number[] };
   newLeads: { value: number; change: number; conversionRate: number; series: number[] };
   todayAttendance: { value: number; change: number; series: number[] };
-  renewalsDue: { value: number; today: number; atStake: number };
-  outstanding: { value: number; invoices: number };
+  renewalsDue: { value: number; today: number; atStake: number | null };
+  outstanding: { value: number; invoices: number } | null;
 }
 
 function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
   const v = useCountUp(value);
-  return <>{format(v)}</>;
+  return <DimDecimals text={format(v)} />;
 }
 
-function Kpi({ label, icon, value, format, trend, compare, spark, hero, to }: {
+/** "₹12.61L" → "₹12" with ".61L" set back, so the whole part reads first. */
+export function DimDecimals({ text }: { text: string }) {
+  const m = text.match(/^(.*?\d)([.,]\d+)(.*)$/);
+  if (!m) return <>{text}</>;
+  return <>{m[1]}<span className="num-dim">{m[2]}</span>{m[3]}</>;
+}
+
+function Kpi({ label, icon, value, format, trend, compare, spark, hero, to, onOpen }: {
   label: string; icon: ReactNode; value: number; format: (n: number) => string; trend?: ReactNode; compare: ReactNode; spark?: ReactNode; hero?: boolean; to?: string;
+  /** Opens the detail panel for this figure. */
+  onOpen?: () => void;
 }) {
   const inner = (
     <>
@@ -48,24 +60,36 @@ function Kpi({ label, icon, value, format, trend, compare, spark, hero, to }: {
       </div>
     </>
   );
+  if (onOpen) return <button type="button" onClick={onOpen} className={`card kpi ${hero ? 'hero' : ''}`} aria-haspopup="dialog">{inner}<span className="kpi-more">Details<ArrowUpRight /></span></button>;
   return to ? <Link to={to} className={`card kpi ${hero ? 'hero' : ''}`}>{inner}</Link> : <div className={`card kpi ${hero ? 'hero' : ''}`}>{inner}</div>;
 }
 
 function KpiRow() {
   const { can } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const open = params.get('insight') as InsightKind | null;
+  const show = (k: InsightKind) => () => setParams((p) => { p.set('insight', k); return p; });
+  const close = () => setParams((p) => { p.delete('insight'); return p; });
   const { data } = useQuery({ queryKey: ['dash', 'summary'], queryFn: () => api.get<Summary>('/dashboard/summary') });
   if (!data) return <div className="kpi-row">{Array.from({ length: 5 }, (_, i) => <div key={i} className="card kpi"><Skeleton h={12} w={110} /><Skeleton h={30} w={130} /><Skeleton h={28} /></div>)}</div>;
   return (
     <div className="kpi-row">
+      {open && ['active', 'revenue', 'leads', 'renewals', 'checkins'].includes(open) && <InsightPanel kind={open} onClose={close} />}
       <Kpi hero label="Active members" icon={<Users />} value={data.activeMembers.value} format={(n) => number(Math.round(n))}
-        trend={<Trend value={data.activeMembers.change} />} compare="vs 4 weeks ago" to="/members?status=active"
+        trend={<Trend value={data.activeMembers.change} />} compare="vs 4 weeks ago" onOpen={show('active')}
         spark={<Sparkline values={data.activeMembers.series} color="var(--gold-2)" />} />
-      <Kpi label="Revenue · 30 days" icon={<IndianRupee />} value={data.revenue.value} format={moneyShort}
-        trend={<Trend value={data.revenue.change} />} compare={`${moneyShort(data.revenue.today)} today`} to="/payments"
-        spark={<Sparkline values={data.revenue.series} variant="bars" width={92} />} />
+      {data.revenue ? (
+        <Kpi label="Revenue · 30 days" icon={<IndianRupee />} value={data.revenue.value} format={moneyShort}
+          trend={<Trend value={data.revenue.change} />} compare={`${moneyShort(data.revenue.today)} today`} onOpen={show('revenue')}
+          spark={<Sparkline values={data.revenue.series} variant="bars" width={92} />} />
+      ) : (
+        <Kpi label="New members" icon={<UserPlus />} value={data.newMembers.value} format={(n) => number(Math.round(n))}
+          trend={<Trend value={data.newMembers.change} />} compare="this month vs last" to="/members?sort=joined"
+          spark={<Sparkline values={data.newMembers.series} />} />
+      )}
       {can('leads.read') ? (
         <Kpi label="New leads" icon={<Contact />} value={data.newLeads.value} format={(n) => number(Math.round(n))}
-          trend={<Trend value={data.newLeads.change} />} compare={`${data.newLeads.conversionRate}% conversion · 90d`} to="/leads"
+          trend={<Trend value={data.newLeads.change} />} compare={`${data.newLeads.conversionRate}% conversion · 90d`} onOpen={show('leads')}
           spark={<Sparkline values={data.newLeads.series} />} />
       ) : (
         <Kpi label="New members" icon={<UserPlus />} value={data.newMembers.value} format={(n) => number(Math.round(n))}
@@ -74,15 +98,15 @@ function KpiRow() {
       )}
       <Kpi label="Renewals due" icon={<RefreshCw />} value={data.renewalsDue.value} format={(n) => number(Math.round(n))}
         trend={data.renewalsDue.today ? <span className="badge warning"><Hourglass />{data.renewalsDue.today} today</span> : <span className="badge neutral">None today</span>}
-        compare={`next 7 days · ${moneyShort(data.renewalsDue.atStake)} at stake`} to="/?focus=renewals" />
+        compare={data.renewalsDue.atStake == null ? 'next 7 days' : `next 7 days · ${moneyShort(data.renewalsDue.atStake)} at stake`} onOpen={show('renewals')} />
       {can('attendance.read') ? (
         <Kpi label="Today’s check-ins" icon={<ScanLine />} value={data.todayAttendance.value} format={(n) => number(Math.round(n))}
-          trend={<Trend value={data.todayAttendance.change} />} compare={`vs this time last week · ${moneyShort(data.outstanding.value)} dues open`} to="/attendance"
+          trend={<Trend value={data.todayAttendance.change} />} compare={data.outstanding ? `vs this time last week · ${moneyShort(data.outstanding.value)} dues open` : 'vs this time last week'} onOpen={show('checkins')}
           spark={<Sparkline values={data.todayAttendance.series} variant="bars" width={92} />} />
-      ) : (
+      ) : data.outstanding ? (
         <Kpi label="Outstanding" icon={<Wallet />} value={data.outstanding.value} format={moneyShort}
           trend={<span className="badge warning"><Receipt />{data.outstanding.invoices} invoices</span>} compare="pending collection" to="/invoices?status=outstanding" />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -116,7 +140,6 @@ const SERIES = [
   { key: 'membership', label: SERVICE_LABEL.membership, color: 'var(--series-1)' },
   { key: 'pt', label: SERVICE_LABEL.pt, color: 'var(--series-2)' },
   { key: 'class', label: SERVICE_LABEL.class, color: 'var(--series-3)' },
-  { key: 'product', label: SERVICE_LABEL.product, color: 'var(--series-4)' },
   { key: 'other', label: SERVICE_LABEL.other, color: 'var(--series-5)' },
 ];
 
@@ -161,32 +184,34 @@ function RevenueOverview() {
   );
 }
 
-const HEALTH: Record<string, { label: string; color: string; icon: ReactNode }> = {
-  active: { label: 'Active', color: 'var(--success)', icon: <CheckCircle2 /> },
-  expiring_soon: { label: 'Expiring soon', color: 'var(--warning)', icon: <Hourglass /> },
-  expired: { label: 'Expired', color: 'var(--danger)', icon: <XCircle /> },
-  frozen: { label: 'Frozen', color: 'var(--info)', icon: <Snowflake /> },
-  cancelled: { label: 'Cancelled', color: 'var(--text-3)', icon: <Ban /> },
-  pending: { label: 'Payment pending', color: 'var(--accent)', icon: <Clock /> },
+/** One colour in graded tones, strongest for the healthiest status. */
+const HEALTH: Record<string, { label: string; color: string; icon: ReactNode; order: number }> = {
+  active: { label: 'Active', color: 'var(--mono-1)', icon: <CheckCircle2 />, order: 1 },
+  expiring_soon: { label: 'Expiring soon', color: 'var(--mono-2)', icon: <Hourglass />, order: 2 },
+  pending: { label: 'Payment pending', color: 'var(--mono-3)', icon: <Clock />, order: 3 },
+  frozen: { label: 'Frozen', color: 'var(--mono-4)', icon: <Snowflake />, order: 4 },
+  expired: { label: 'Expired', color: 'var(--mono-5)', icon: <XCircle />, order: 5 },
+  cancelled: { label: 'Cancelled', color: 'var(--mono-6)', icon: <Ban />, order: 6 },
 };
 
 function MembershipHealth() {
   const navigate = useNavigate();
-  const { data } = useQuery({ queryKey: ['dash', 'health'], queryFn: () => api.get<{ status: string; count: number }[]>('/dashboard/membership-health') });
+  const { data: raw } = useQuery({ queryKey: ['dash', 'health'], queryFn: () => api.get<{ status: string; count: number }[]>('/dashboard/membership-health') });
+  const data = raw?.filter((r) => HEALTH[r.status]).sort((a, b) => HEALTH[a.status].order - HEALTH[b.status].order);
   const total = data?.reduce((s, r) => s + r.count, 0) ?? 0;
   const active = data ? data.filter((r) => r.status === 'active' || r.status === 'expiring_soon').reduce((s, r) => s + r.count, 0) : 0;
   return (
     <Card title="Membership health" icon={<PieChart />} sub="Click a status to open those members">
       {!data ? <Skeleton h={300} /> : (
         <div className="stack" style={{ alignItems: 'center' }}>
-          <Donut
+          <Donut rounded size={184} thickness={18}
             segments={data.filter((r) => HEALTH[r.status]).map((r) => ({ key: r.status, value: r.count, color: HEALTH[r.status].color, label: HEALTH[r.status].label }))}
-            center={<div><div className="num" style={{ fontSize: 26, fontWeight: 800 }}>{number(active)}</div><div className="faint" style={{ fontSize: 12, fontWeight: 600 }}>members in good standing</div></div>}
+            center={<div><div className="num" style={{ fontFamily: 'var(--font-display)', fontSize: 36, fontWeight: 500, lineHeight: 1 }}>{number(active)}</div><div className="faint" style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>members in<br />good standing</div></div>}
           />
           <div className="health-list" style={{ width: '100%' }}>
             {data.filter((r) => HEALTH[r.status]).map((r) => (
               <button key={r.status} className="health-row" onClick={() => navigate(`/members?status=${r.status}`)}>
-                <span className="lbl" style={{ color: 'var(--text)' }}><span style={{ color: HEALTH[r.status].color, display: 'flex' }}>{HEALTH[r.status].icon}</span>{HEALTH[r.status].label}</span>
+                <span className="lbl" style={{ color: 'var(--text)' }}><i className="tone-dot" style={{ background: HEALTH[r.status].color }} /><span style={{ color: 'var(--text-2)', display: 'flex' }}>{HEALTH[r.status].icon}</span>{HEALTH[r.status].label}</span>
                 <span className="cnt">{number(r.count)}</span>
                 <span className="pc">{total ? Math.round((r.count / total) * 100) : 0}%</span>
               </button>
@@ -461,6 +486,8 @@ function MyFollowUps() {
 
 export function Dashboard() {
   const { me, can } = useAuth();
+  // Revenue, collections and team performance are for the owner only.
+  const finance = can('finance.insights');
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return (
@@ -470,17 +497,21 @@ export function Dashboard() {
           <h1>{greet}, {me?.full_name.split(' ')[0]}</h1>
           <div className="sub">{date(new Date().toISOString(), { weekday: 'long', day: 'numeric', month: 'long' })} · Here’s what’s happening and what needs you today.</div>
         </div>
-        <div className="actions"><Link to="/members?status=expiring_soon" className="btn"><CalendarClock />Expiring soon</Link><Link to="/invoices?status=outstanding" className="btn"><TrendingUp />Collections</Link></div>
+        <div className="actions"><Link to="/members?status=expiring_soon" className="btn"><CalendarClock />Expiring soon</Link>{finance && <Link to="/invoices?status=outstanding" className="btn"><TrendingUp />Collections</Link>}</div>
       </div>
       <KpiRow />
       <QuickActions />
-      <div className="grid g-dash-1"><RevenueOverview /><MembershipHealth /></div>
+      {finance ? <div className="grid g-dash-1"><RevenueOverview /><MembershipHealth /></div> : <div className="grid g-dash-2"><MembershipHealth /><Attention /></div>}
       {can('attendance.read') && <div className="grid g-dash-1"><AttendanceAnalytics compact /><TodayCard /></div>}
       {(can('leads.read') || can('followups.manage')) && (
         <div className="grid g-dash-1">{can('leads.read') ? <SalesPipeline /> : <div />}{can('followups.manage') && <MyFollowUps />}</div>
       )}
-      <div className="grid g-dash-3"><Attention /><ActivityFeed /></div>
-      <div className="grid g-dash-2"><RecentPayments /><StaffPerformance /></div>
+      {finance ? (
+        <>
+          <div className="grid g-dash-3"><Attention /><ActivityFeed /></div>
+          <div className="grid g-dash-2"><RecentPayments /><StaffPerformance /></div>
+        </>
+      ) : <ActivityFeed />}
     </div>
   );
 }

@@ -118,7 +118,7 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
             )}
           </Card>
           <Card title="Preview" icon={<MessageCircle />}>
-            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => ({ first_name: 'Priya', plan: 'Quarterly', expiry_date: '12 Oct 2026', gym: 'Forge Fitness', branch: 'Indiranagar', offer_code: f.offerCode || 'CODE', offer_valid_until: f.offerValidUntil ? date(f.offerValidUntil) : '—', referral_code: 'A1B2C3D', points: '1,240' } as Record<string, string>)[k] ?? '')}</div>
+            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => ({ first_name: 'Priya', plan: 'Quarterly', expiry_date: '12 Oct 2026', gym: 'LYFT GO', branch: 'LYFT', offer_code: f.offerCode || 'CODE', offer_valid_until: f.offerValidUntil ? date(f.offerValidUntil) : '—', referral_code: 'A1B2C3D', points: '1,240' } as Record<string, string>)[k] ?? '')}</div>
           </Card>
         </div>
       </div>

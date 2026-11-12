@@ -1,7 +1,7 @@
 import {
-  Activity, Apple, BarChart3, Building2, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Contact, CreditCard, Dumbbell,
-  Gift, Handshake, Layers, LayoutDashboard, Megaphone, MessageSquare, Package, PhoneCall, Receipt, ScanLine, ScrollText,
-  PlugZap, Settings, ShieldCheck, ShoppingBag, Ticket, Trophy, UserCog, Users, Wallet, Workflow, type LucideIcon,
+  Activity, Apple, BarChart3, BellRing, Coffee, Building2, CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Contact, CreditCard, Dumbbell,
+  Gift, Handshake, Layers, LayoutDashboard, Megaphone, MessageSquare, PhoneCall, Receipt, ScanLine, ScrollText,
+  PlugZap, Settings, ShieldCheck, Ticket, Trophy, UserCog, Users, Wallet, Workflow, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -39,8 +39,7 @@ export const NAV: { group: string | null; items: NavItem[] }[] = [
       { label: 'Attendance', to: '/attendance', icon: ScanLine, perm: 'attendance.read' },
       { label: 'Appointments', to: '/appointments', icon: CalendarClock, perm: 'appointments.read' },
       { label: 'Front Desk', to: '/front-desk', icon: ClipboardCheck, perm: 'attendance.checkin' },
-      { label: 'POS', to: '/pos', icon: ShoppingBag, perm: 'pos.sell' },
-      { label: 'Inventory', to: '/inventory', icon: Package, perm: 'inventory.read' },
+      { label: 'Café & Salon', to: '/pos', icon: Coffee, perm: 'outlets.bill' },
     ],
   },
   {
@@ -64,6 +63,7 @@ export const NAV: { group: string | null; items: NavItem[] }[] = [
     items: [
       { label: 'Loyalty', to: '/loyalty', icon: Gift, perm: 'members.read' },
       { label: 'Referrals', to: '/referrals', icon: Handshake, perm: 'members.read' },
+      { label: 'Announcements', to: '/announcements', icon: BellRing, perm: 'announcements.send' },
       { label: 'Marketing', to: '/marketing', icon: Megaphone, perm: 'marketing.read' },
       { label: 'Communication', to: '/communication', icon: MessageSquare, perm: 'communications.log' },
     ],

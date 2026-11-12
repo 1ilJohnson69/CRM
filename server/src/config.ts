@@ -11,7 +11,7 @@ const isProd = process.env.NODE_ENV === 'production';
 export const config = {
   isProd,
   port: Number(process.env.PORT ?? 4000),
-  databaseUrl: required('DATABASE_URL', 'postgres://forge:forge@localhost:5432/forge_crm'),
+  databaseUrl: required('DATABASE_URL', 'postgres://lyftgo:lyftgo@localhost:5432/lyftgo_crm'),
   jwtSecret: required('JWT_SECRET', isProd ? undefined : 'dev-only-secret-do-not-use-in-production'),
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL ?? '15m',
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS ?? 30),

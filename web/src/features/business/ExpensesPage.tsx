@@ -26,7 +26,7 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
   const { me } = useAuth();
   const scoped = branchScope.get();
   const { data: cats } = useQuery({ queryKey: ['expense-categories'], queryFn: () => api.get<any[]>('/expenses/categories') });
-  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<any[]>('/inventory/suppliers').catch(() => []) });
+  const { data: suppliers } = useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<any[]>('/expenses/vendors').catch(() => []) });
   const [f, setF] = useState({ branchId: scoped !== 'all' ? scoped : me?.branches[0]?.id ?? '', categoryId: '', amount: '' as number | '', expenseDate: today(), vendor: '', supplierId: '', description: '' });
   const [method, setMethod] = useState('upi');
   const [reference, setReference] = useState('');

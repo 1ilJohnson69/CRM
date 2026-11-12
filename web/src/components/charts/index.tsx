@@ -165,14 +165,18 @@ export function StackedArea({ data, series, height = 260, xLabel, yFormat, toolt
 
 // ------------------------------------------------------------------ donut --
 
-export function Donut({ segments, size = 168, thickness = 16, center }: {
+export function Donut({ segments, size = 168, thickness = 16, center, rounded }: {
   segments: { key: string; value: number; color: string; label: string }[]; size?: number; thickness?: number; center?: ReactNode;
+  /** Rounded ends on every segment, with a clear gap between them. */
+  rounded?: boolean;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
-  const gap = segments.filter((s) => s.value > 0).length > 1 ? 3 : 0; // surface gap between fills
+  const many = segments.filter((s) => s.value > 0).length > 1;
+  // Round caps reach thickness/2 past each end, so the dash is shortened by a full thickness.
+  const gap = !many ? 0 : rounded ? thickness + 5 : 3;
   let offset = 0;
   const hovered = segments.find((s) => s.key === hover);
   return (
@@ -181,11 +185,12 @@ export function Donut({ segments, size = 168, thickness = 16, center }: {
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-3)" strokeWidth={thickness} />
         {segments.map((s) => {
           const len = (s.value / total) * c;
-          const dash = Math.max(0, len - gap);
+          const dash = Math.max(rounded ? 0.01 : 0, len - gap);
+          const start = rounded && many ? offset + gap / 2 : offset;
           const el = s.value > 0 && (
             <circle
-              key={s.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color}
-              strokeWidth={hover === s.key ? thickness + 4 : thickness} strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-offset}
+              key={s.key} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeLinecap={rounded ? 'round' : 'butt'}
+              strokeWidth={hover === s.key ? thickness + 4 : thickness} strokeDasharray={`${dash} ${c - dash}`} strokeDashoffset={-start}
               style={{ transition: 'stroke-width 0.15s', cursor: 'pointer' }}
               onMouseEnter={() => setHover(s.key)} onMouseLeave={() => setHover(null)}
             />
@@ -194,7 +199,8 @@ export function Donut({ segments, size = 168, thickness = 16, center }: {
           return el;
         })}
       </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', pointerEvents: 'none' }}>
+      {/* Keep the centre text inside the ring's hole so it never runs over the segments. */}
+      <div style={{ position: 'absolute', inset: thickness + 10, display: 'grid', placeItems: 'center', textAlign: 'center', pointerEvents: 'none', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
         {hovered ? (
           <div>
             <div style={{ fontSize: 24, fontWeight: 800 }} className="num">{hovered.value.toLocaleString('en-IN')}</div>

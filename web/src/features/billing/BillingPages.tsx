@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CreditCard, FileDown, Plus, Printer, Receipt, RotateCcw, Search } from 'lucide-react';
+import { ArrowLeft, Ban, CreditCard, FileDown, Plus, Printer, Receipt, Search } from 'lucide-react';
 import { api, ApiError, openPdf, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useDebounced, useToast } from '../../lib/ui';
@@ -9,7 +9,6 @@ import { date, dateTime, METHOD_LABEL, money, SERVICE_LABEL } from '../../lib/fo
 import { Alert, Button, Dialog, Empty, Field, Method, Pagination, Person, Skeleton, StatusBadge } from '../../components/ui';
 import { useActions } from '../actions';
 import { MemberPicker, MethodPicker, type MemberPick } from '../shared';
-import { RefundDialog } from '../business/common';
 
 function useListParams() {
   const [params, setParams] = useSearchParams();
@@ -201,13 +200,11 @@ export function InvoiceDetail() {
   const { id } = useParams();
   const actions = useActions();
   const { can } = useAuth();
-  const [refunding, setRefunding] = useState(false);
   const { data, error } = useQuery({ queryKey: ['invoice', id], queryFn: () => api.get<any>(`/invoices/${id}`) });
   if (error) return <div className="page"><Empty title="Invoice not found" /></div>;
   if (!data) return <div className="page"><Skeleton h={500} /></div>;
   const { invoice: inv, items, payments, org, branch, member, refunds = [] } = data;
   const balance = inv.total - inv.amount_paid;
-  const returnable = can('pos.refund') && inv.amount_paid > inv.amount_refunded && items.some((i: any) => i.product_id && i.quantity > i.returned_qty);
   return (
     <div className="page" style={{ maxWidth: 920 }}>
       <div className="row between no-print">
@@ -218,7 +215,6 @@ export function InvoiceDetail() {
               ? <Button variant="primary" icon={<CreditCard />} onClick={() => actions.recordPayment({ memberId: member.id, memberName: member.full_name, invoiceId: inv.id })}>Collect {money(balance)}</Button>
               : null
           )}
-          {returnable && <Button icon={<RotateCcw />} onClick={() => setRefunding(true)}>Return items</Button>}
           <Button icon={<Printer />} onClick={() => window.print()}>Print</Button>
           <Button icon={<FileDown />} onClick={() => openPdf(`/invoices/${inv.id}/pdf`)}>PDF</Button>
         </div>
@@ -288,7 +284,6 @@ export function InvoiceDetail() {
       {payments.some((p: any) => p.status === 'voided' && p.void_reason) && (
         <Alert tone="info">Voided: {payments.filter((p: any) => p.void_reason).map((p: any) => `${p.receipt_number} — ${p.void_reason}`).join('; ')}</Alert>
       )}
-      {refunding && <RefundDialog sale={{ ...inv, items }} onClose={() => setRefunding(false)} />}
     </div>
   );
 }

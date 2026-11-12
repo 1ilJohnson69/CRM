@@ -59,12 +59,12 @@ export async function seedOps() {
 
     // Trainers: one more per branch, all bookable with availability.
     const trainerRole = (await q(`SELECT id FROM roles WHERE organization_id = $1 AND key = 'trainer'`, [org.id]))[0].id;
-    const pw = await hashPassword('Forge@2026');
+    const pw = await hashPassword('Lyft@2026');
     const newTrainers: [string, string, number, string[]][] = [
-      ['Aisha Khan', 'aisha@forge.fit', 0, ['Yoga', 'Mobility', 'Pre/post-natal']],
-      ['Vikrant Shetty', 'vikrant@forge.fit', 1, ['Strength', 'Powerlifting', 'Fat loss']],
-      ['Neha Pai', 'neha@forge.fit', 2, ['HIIT', 'Functional', 'Spin']],
-      ['Kunal Bose', 'kunal@forge.fit', 1, ['CrossFit', 'Conditioning']],
+      ['Aisha Khan', 'aisha@lyftgo.in', 0, ['Yoga', 'Mobility', 'Pre/post-natal']],
+      ['Vikrant Shetty', 'vikrant@lyftgo.in', 1, ['Strength', 'Powerlifting', 'Fat loss']],
+      ['Neha Pai', 'neha@lyftgo.in', 2, ['HIIT', 'Functional', 'Spin']],
+      ['Kunal Bose', 'kunal@lyftgo.in', 1, ['CrossFit', 'Conditioning']],
     ];
     let phone = 9845000300;
     for (const [name, email, bi] of newTrainers) {

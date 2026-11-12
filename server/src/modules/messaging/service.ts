@@ -8,7 +8,7 @@ type GatewayChannel = Exclude<Channel, 'push'>;
 
 /** Push is delivered in-app (Member App notification centre); the rest need a gateway. */
 export function channelStatus(channel: Channel) {
-  if (channel === 'push') return { channel, connected: true, mode: 'in_app' as const, provider: 'Forge Member App' };
+  if (channel === 'push') return { channel, connected: true, mode: 'in_app' as const, provider: 'LYFT GO app' };
   const g = config.messaging[channel];
   return { channel, connected: !!g.url, mode: g.url ? ('gateway' as const) : ('manual' as const), provider: g.url ? g.name ?? 'HTTPS gateway' : null };
 }

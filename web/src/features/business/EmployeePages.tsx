@@ -19,7 +19,7 @@ const monthName = (m: string) => new Date(`${m.slice(0, 7)}-01T00:00:00Z`).toLoc
 function metricsFor(p: any) {
   const all = [
     { k: 'collected', label: 'Collected', fmt: (v: number) => money(v) },
-    { k: 'new_sales', label: 'New memberships' }, { k: 'renewals', label: 'Renewals' }, { k: 'pos_sales', label: 'Shop sales', fmt: (v: number) => money(v) },
+    { k: 'new_sales', label: 'New memberships' }, { k: 'renewals', label: 'Renewals' }, { k: 'pos_sales', label: 'Café & salon bills', fmt: (v: number) => money(v) },
     { k: 'leads_won', label: 'Leads won' }, { k: 'followups_done', label: 'Follow-ups done' },
     { k: 'pt_sessions', label: 'PT sessions' }, { k: 'classes_taught', label: 'Classes taught' }, { k: 'class_attendees', label: 'Class attendees' },
     { k: 'assessments', label: 'Assessments' }, { k: 'days_present', label: 'Days present' }, { k: 'hours', label: 'Hours on shift' },

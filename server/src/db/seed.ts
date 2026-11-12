@@ -8,6 +8,7 @@ import { seedOps } from './seed-ops.js';
 import { seedFitness } from './seed-fitness.js';
 import { seedBusiness } from './seed-business.js';
 import { seedAdvanced } from './seed-advanced.js';
+import { seedBiometric, seedLyft } from './seed-lyft.js';
 
 // Deterministic PRNG so every seed produces the same demo data.
 let s = 20261002;
@@ -34,6 +35,8 @@ async function main() {
     await seedFitness();
     await seedBusiness();
     await seedAdvanced();
+    await seedLyft();
+    await seedBiometric();
     await clampFuture();
     console.log('Core data already present.');
     return;
@@ -44,17 +47,17 @@ async function main() {
     const now = today();
 
     const [org] = await q(
-      `INSERT INTO organizations (name, legal_name, gstin, invoice_prefix) VALUES ('Forge Fitness', 'Forge Fitness Pvt. Ltd.', '29ABCDE1234F1Z5', 'FRG') RETURNING id`,
+      `INSERT INTO organizations (name, legal_name, gstin, invoice_prefix) VALUES ('LYFT GO', 'LYFT GO', NULL, 'LYFT') RETURNING id`,
     );
     const branches: { id: string; name: string }[] = [];
     for (const [name, code, address] of [
-      ['Indiranagar', 'IND', '100 Feet Rd, Indiranagar, Bengaluru 560038'],
-      ['Koramangala', 'KOR', '80 Feet Rd, Koramangala 4th Block, Bengaluru 560034'],
-      ['HSR Layout', 'HSR', '27th Main, HSR Layout Sector 1, Bengaluru 560102'],
+      ['LYFT', 'LYF', 'Visakhapatnam, Andhra Pradesh'],
+      ['Madhavadhara', 'MDH', 'Madhavadhara, Visakhapatnam, Andhra Pradesh'],
+      ['Pendurthi', 'PDT', 'Pendurthi, Visakhapatnam, Andhra Pradesh'],
     ]) {
       const [b] = await q(
         `INSERT INTO branches (organization_id, name, code, address, phone, email) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, name`,
-        [org.id, name, code, address, `+9180${Math.floor(40000000 + rand() * 9999999)}`, `${code.toLowerCase()}@forge.fit`],
+        [org.id, name, code, address, `+91891${Math.floor(40000000 + rand() * 9999999)}`, `${code.toLowerCase()}@lyftgo.in`],
       );
       branches.push(b);
     }
@@ -70,19 +73,19 @@ async function main() {
       for (const p of r.permissions) await q(`INSERT INTO role_permissions VALUES ($1,$2)`, [row.id, p]);
     }
 
-    const staffPassword = await hashPassword('Forge@2026');
+    const staffPassword = await hashPassword('Lyft@2026');
     const staffDefs: [string, string, string, number[] | null, string][] = [
-      ['Vikram Rao', 'admin@forge.fit', 'super_admin', null, 'Founder & Director'],
-      ['Meera Iyer', 'meera@forge.fit', 'branch_manager', [0], 'Branch Manager'],
-      ['Arjun Menon', 'arjun@forge.fit', 'branch_manager', [1], 'Branch Manager'],
-      ['Sneha Kulkarni', 'sneha@forge.fit', 'front_desk', [0], 'Front Desk Executive'],
-      ['Rahul Nair', 'rahul@forge.fit', 'front_desk', [1], 'Front Desk Executive'],
-      ['Divya Shetty', 'divya@forge.fit', 'front_desk', [2], 'Front Desk Executive'],
-      ['Karan Malhotra', 'karan@forge.fit', 'sales', [0, 1], 'Membership Advisor'],
-      ['Ananya Gupta', 'ananya@forge.fit', 'sales', [2], 'Membership Advisor'],
-      ['Rohan Pillai', 'rohan@forge.fit', 'trainer', [0], 'Head Coach'],
-      ['Isha Kapoor', 'isha@forge.fit', 'nutritionist', [0, 1, 2], 'Nutritionist'],
-      ['Nikhil Joshi', 'accounts@forge.fit', 'accountant', null, 'Finance Lead'],
+      ['Muralidhar', 'murali@lyftgo.in', 'super_admin', null, 'Owner'],
+      ['Meera Iyer', 'meera@lyftgo.in', 'branch_manager', [0], 'Branch Manager'],
+      ['Arjun Menon', 'arjun@lyftgo.in', 'branch_manager', [1], 'Branch Manager'],
+      ['Sneha Kulkarni', 'sneha@lyftgo.in', 'front_desk', [0], 'Front Desk Executive'],
+      ['Rahul Nair', 'rahul@lyftgo.in', 'front_desk', [1], 'Front Desk Executive'],
+      ['Divya Shetty', 'divya@lyftgo.in', 'front_desk', [2], 'Front Desk Executive'],
+      ['Karan Malhotra', 'karan@lyftgo.in', 'sales', [0, 1], 'Membership Advisor'],
+      ['Ananya Gupta', 'ananya@lyftgo.in', 'sales', [2], 'Membership Advisor'],
+      ['Rohan Pillai', 'rohan@lyftgo.in', 'trainer', [0], 'Head Coach'],
+      ['Isha Kapoor', 'isha@lyftgo.in', 'nutritionist', [0, 1, 2], 'Nutritionist'],
+      ['Nikhil Joshi', 'accounts@lyftgo.in', 'accountant', null, 'Finance Lead'],
     ];
     const staff: { id: string; role: string; branches: number[] }[] = [];
     let phoneSeq = 9845000100;
@@ -130,7 +133,7 @@ async function main() {
 
     async function bill(memberId: string, bi: number, date: string, items: { type: string; description: string; price: number; discount: number; membershipId?: string }[], payFraction: number, staffId: string, name: string) {
       const year = date.slice(0, 4);
-      const number = `FRG-${year}-${String(nextNo('invoice', year)).padStart(5, '0')}`;
+      const number = `LYFT-${year}-${String(nextNo('invoice', year)).padStart(5, '0')}`;
       const lines = items.map((it) => {
         const tax = round2((it.price - it.discount) * 0.18);
         return { ...it, tax, amount: round2(it.price - it.discount + tax) };
@@ -221,17 +224,16 @@ async function main() {
 
         const items = [{ type: 'membership', description: `${plan.name} membership`, price: plan.price, discount, membershipId: ms.id }];
         if (rand() < 0.14 && plan.duration_unit === 'month') items.push({ type: 'pt', description: weighted([['PT pack · 12 sessions', 3], ['PT pack · 24 sessions', 1]] as const), price: rand() < 0.75 ? 14999 : 26999, discount: 0, membershipId: undefined as any });
-        if (rand() < 0.1) items.push({ type: 'product', description: pick(['Whey protein 1kg', 'Forge shaker + towel', 'Creatine 250g', 'Lifting belt']), price: pick([3299, 899, 1499, 2499]), discount: 0, membershipId: undefined as any });
         await bill(m.id, bi, start, items, payFraction, collector.id, name);
         if (cancelled) break;
 
-        // Occasional standalone class-pack / product purchase mid-membership.
+        // Occasional standalone class-pack purchase mid-membership.
         if (rand() < 0.12) {
           const mid = addToDate(start, 'day', Math.floor(rand() * 25));
           if (mid <= now) {
             await bill(m.id, bi, mid, [rand() < 0.5
               ? { type: 'class', description: pick(['Yoga 10-class pack', 'HIIT 8-class pack', 'Mobility workshop']), price: pick([2999, 2499, 1499]), discount: 0 }
-              : { type: 'product', description: pick(['Whey protein 1kg', 'Pre-workout 300g', 'Resistance band set']), price: pick([3299, 1999, 1299]), discount: 0 }],
+              : { type: 'class', description: pick(['Spin 8-class pack', 'Zumba 10-class pack', 'Strength workshop']), price: pick([2499, 2999, 1299]), discount: 0 }],
               1, pick(collectorsFor(bi)).id, name);
           }
         }
@@ -273,6 +275,8 @@ async function main() {
   await seedFitness();
   await seedBusiness();
   await seedAdvanced();
+  await seedLyft();
+  await seedBiometric();
   await clampFuture();
 }
 

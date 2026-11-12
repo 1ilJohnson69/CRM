@@ -18,6 +18,7 @@ const branchSchema = z.object({
   phone: z.string().trim().optional().nullable(),
   email: z.string().trim().email().optional().nullable().or(z.literal('').transform(() => null)),
   isActive: z.boolean().default(true),
+  appEnabled: z.boolean().default(false),
 });
 
 adminRouter.get('/branches', async (req, res) => {
@@ -38,8 +39,8 @@ adminRouter.post('/branches', can('branches.manage'), async (req, res) => {
   const b = branchSchema.parse(req.body);
   const branch = await tx(async (c) => {
     const row = await one(
-      `INSERT INTO branches (organization_id, name, code, address, phone, email, is_active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [auth(req).orgId, b.name, b.code, b.address ?? null, b.phone ?? null, b.email ?? null, b.isActive],
+      `INSERT INTO branches (organization_id, name, code, address, phone, email, is_active, app_enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [auth(req).orgId, b.name, b.code, b.address ?? null, b.phone ?? null, b.email ?? null, b.isActive, b.appEnabled],
       c,
     );
     await audit(c, req, { action: 'branch.created', entityType: 'branch', entityId: row.id, branchId: row.id, summary: `Branch ${b.name} created`, after: b });
@@ -55,8 +56,8 @@ adminRouter.put('/branches/:id', can('branches.manage'), async (req, res) => {
     const before = await one(`SELECT * FROM branches WHERE id = $1 AND organization_id = $2`, [id, auth(req).orgId], c);
     if (!before) throw notFound('Branch');
     const row = await one(
-      `UPDATE branches SET name=$2, code=$3, address=$4, phone=$5, email=$6, is_active=$7 WHERE id=$1 RETURNING *`,
-      [id, b.name, b.code, b.address ?? null, b.phone ?? null, b.email ?? null, b.isActive],
+      `UPDATE branches SET name=$2, code=$3, address=$4, phone=$5, email=$6, is_active=$7, app_enabled=$8 WHERE id=$1 RETURNING *`,
+      [id, b.name, b.code, b.address ?? null, b.phone ?? null, b.email ?? null, b.isActive, b.appEnabled],
       c,
     );
     await audit(c, req, { action: 'branch.updated', entityType: 'branch', entityId: id, branchId: id, summary: `Branch ${b.name} updated`, before, after: b });
@@ -238,7 +239,7 @@ adminRouter.put('/roles/:id', can('roles.manage'), async (req, res) => {
       c,
     );
     if (!before) throw notFound('Role');
-    if (before.key === 'super_admin') throw conflict('The Super Admin role always has full access and cannot be edited');
+    if (before.key === 'super_admin') throw conflict('The Owner role always has full access and cannot be edited');
     await c.query(`UPDATE roles SET name=$2, description=$3, all_branches=$4 WHERE id=$1`, [id, body.name, body.description ?? null, body.allBranches]);
     await c.query(`DELETE FROM role_permissions WHERE role_id = $1`, [id]);
     for (const p of body.permissions) await c.query(`INSERT INTO role_permissions (role_id, permission_key) VALUES ($1,$2)`, [id, p]);

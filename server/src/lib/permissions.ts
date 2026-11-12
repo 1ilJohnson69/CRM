@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   { key: 'attendance.checkin', module: 'Attendance', description: 'Check members in and out' },
   { key: 'attendance.override', module: 'Attendance', description: 'Allow entry despite a membership problem' },
   { key: 'staff.attendance', module: 'Attendance', description: 'Clock staff in and out' },
+  { key: 'devices.manage', module: 'Attendance', description: 'Add and configure fingerprint scanners' },
   { key: 'classes.read', module: 'Classes', description: 'View the class timetable and rosters' },
   { key: 'classes.book', module: 'Classes', description: 'Book and cancel members in classes, mark attendance' },
   { key: 'classes.manage', module: 'Classes', description: 'Create class types, schedules and one-off sessions' },
@@ -36,10 +37,9 @@ export const PERMISSIONS = [
   { key: 'payments.create', module: 'Finance', description: 'Record payments' },
   { key: 'payments.void', module: 'Finance', description: 'Void recorded payments' },
   { key: 'invoices.read', module: 'Finance', description: 'View and print invoices' },
-  { key: 'pos.sell', module: 'Sales', description: 'Sell products and services at the point of sale' },
-  { key: 'pos.refund', module: 'Sales', description: 'Refund sales and return items' },
-  { key: 'inventory.read', module: 'Inventory', description: 'View products, stock levels and stock movements' },
-  { key: 'inventory.manage', module: 'Inventory', description: 'Edit products and suppliers, receive and adjust stock' },
+  { key: 'outlets.bill', module: 'Café & salon', description: 'Record member bills at the café and salon counter' },
+  { key: 'outlets.read', module: 'Café & salon', description: 'View café and salon sales and member savings' },
+  { key: 'outlets.manage', module: 'Café & salon', description: 'Edit outlets and discount rates, void bills' },
   { key: 'expenses.read', module: 'Finance', description: 'View expenses and profit & loss' },
   { key: 'expenses.manage', module: 'Finance', description: 'Record and void expenses' },
   { key: 'loyalty.manage', module: 'Engagement', description: 'Award or adjust loyalty points and edit loyalty rules' },
@@ -49,6 +49,8 @@ export const PERMISSIONS = [
   { key: 'marketing.read', module: 'Marketing', description: 'View campaigns and their results' },
   { key: 'marketing.manage', module: 'Marketing', description: 'Create, schedule and send campaigns' },
   { key: 'reports.read', module: 'Analytics', description: 'View revenue and membership analytics' },
+  { key: 'finance.insights', module: 'Analytics', description: 'See revenue, collections and team performance on the dashboard' },
+  { key: 'announcements.send', module: 'Communication', description: 'Send announcements and urgent alerts to members in the app' },
   { key: 'staff.read', module: 'Administration', description: 'View employees' },
   { key: 'staff.manage', module: 'Administration', description: 'Create and edit employees' },
   { key: 'staff.salary', module: 'Administration', description: 'View salaries and record salary payouts' },
@@ -70,13 +72,16 @@ export const DEFAULT_ROLES: {
   allBranches: boolean;
   permissions: Permission[];
 }[] = [
-  { key: 'super_admin', name: 'Super Admin', description: 'Full access to every branch and setting', allBranches: true, permissions: all },
+  { key: 'super_admin', name: 'Owner', description: 'Full access: every branch, revenue figure and setting', allBranches: true, permissions: all },
   {
     key: 'branch_manager',
     name: 'Branch Manager',
-    description: 'Runs an assigned branch',
+    description: 'Runs an assigned branch day to day — no revenue figures or business settings',
     allBranches: false,
-    permissions: all.filter((p) => !['branches.manage', 'roles.manage', 'settings.manage', 'automations.manage'].includes(p)),
+    permissions: all.filter((p) => ![
+      'branches.manage', 'roles.manage', 'settings.manage', 'automations.manage', 'finance.insights', 'reports.read', 'audit.read',
+      'staff.salary', 'expenses.read', 'expenses.manage', 'payments.void', 'outlets.manage', 'announcements.send', 'marketing.manage',
+    ].includes(p)),
   },
   {
     key: 'front_desk',
@@ -86,7 +91,7 @@ export const DEFAULT_ROLES: {
     permissions: ['dashboard.view', 'members.read', 'members.write', 'members.credentials', 'plans.read', 'memberships.manage', 'payments.read', 'payments.create', 'invoices.read',
       'leads.read', 'leads.write', 'followups.manage', 'communications.log',
       'attendance.read', 'attendance.checkin', 'staff.attendance', 'classes.read', 'classes.book', 'appointments.read', 'appointments.manage', 'pt.sell',
-      'workouts.read', 'assessments.read', 'pos.sell', 'inventory.read', 'referrals.manage', 'events.read', 'events.manage'],
+      'workouts.read', 'assessments.read', 'outlets.bill', 'referrals.manage', 'events.read', 'events.manage'],
   },
   {
     key: 'sales',
@@ -95,7 +100,7 @@ export const DEFAULT_ROLES: {
     allBranches: false,
     permissions: ['dashboard.view', 'members.read', 'members.write', 'plans.read', 'memberships.manage', 'payments.read', 'invoices.read',
       'leads.read', 'leads.write', 'followups.manage', 'communications.log', 'segments.manage',
-      'attendance.read', 'classes.read', 'classes.book', 'appointments.read', 'appointments.manage', 'pt.sell', 'assessments.read', 'pos.sell', 'referrals.manage', 'events.read', 'marketing.read', 'marketing.manage'],
+      'attendance.read', 'classes.read', 'classes.book', 'appointments.read', 'appointments.manage', 'pt.sell', 'assessments.read', 'referrals.manage', 'events.read', 'marketing.read', 'marketing.manage'],
   },
   { key: 'trainer', name: 'Trainer', description: 'Assigned members and training', allBranches: false, permissions: ['members.read', 'plans.read', 'followups.manage', 'communications.log', 'attendance.read', 'classes.read', 'classes.book', 'appointments.read', 'appointments.manage',
     'workouts.read', 'workouts.manage', 'nutrition.read', 'assessments.read', 'assessments.manage', 'events.read', 'events.manage'] },
@@ -107,6 +112,13 @@ export const DEFAULT_ROLES: {
     description: 'Payments, invoices and financial reports',
     allBranches: true,
     permissions: ['dashboard.view', 'members.read', 'plans.read', 'payments.read', 'payments.create', 'payments.void', 'invoices.read', 'reports.read', 'audit.read', 'communications.log', 'attendance.read',
-      'pos.refund', 'inventory.read', 'expenses.read', 'expenses.manage', 'staff.salary', 'events.read', 'marketing.read'],
+      'outlets.read', 'expenses.read', 'expenses.manage', 'staff.salary', 'events.read', 'marketing.read'],
+  },
+  {
+    key: 'counter',
+    name: 'Café & Salon Counter',
+    description: 'Records member bills at the café or salon — nothing else',
+    allBranches: false,
+    permissions: ['outlets.bill'],
   },
 ];

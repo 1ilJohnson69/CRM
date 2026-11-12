@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './styles/app.css';
+import './styles/lyft.css';
 import { AuthProvider, useAuth } from './lib/auth';
 import { ThemeProvider, ToastProvider } from './lib/ui';
 import { ApiError } from './lib/api';
@@ -28,8 +29,8 @@ import { PtPage } from './features/ops/PtPage';
 import { AssessmentsPage, NutritionPage, WorkoutsPage } from './features/fitness/FitnessPages';
 import { WorkoutEditor } from './features/fitness/WorkoutEditor';
 import { NutritionEditor } from './features/fitness/NutritionEditor';
-import { PosPage } from './features/business/PosPage';
-import { InventoryPage } from './features/business/InventoryPage';
+import { OutletsPage } from './features/outlets/OutletsPage';
+import { AnnouncementsPage } from './features/announcements/AnnouncementsPage';
 import { ExpensesPage } from './features/business/ExpensesPage';
 import { LoyaltyPage, ReferralsPage } from './features/business/EngagementPages';
 import { EmployeeDetail } from './features/business/EmployeePages';
@@ -80,8 +81,8 @@ function App() {
         <Route path="nutrition" element={<Guard perm="nutrition.read"><NutritionPage /></Guard>} />
         <Route path="nutrition/plans/:id" element={<Guard perm="nutrition.read"><NutritionEditor /></Guard>} />
         <Route path="assessments" element={<Guard perm="assessments.read"><AssessmentsPage /></Guard>} />
-        <Route path="pos" element={<Guard perm="pos.sell"><PosPage /></Guard>} />
-        <Route path="inventory" element={<Guard perm="inventory.read"><InventoryPage /></Guard>} />
+        <Route path="pos" element={<Guard perm="outlets.bill"><OutletsPage /></Guard>} />
+        <Route path="announcements" element={<Guard perm="announcements.send"><AnnouncementsPage /></Guard>} />
         <Route path="expenses" element={<Guard perm="expenses.read"><ExpensesPage /></Guard>} />
         <Route path="loyalty" element={<Guard perm="members.read"><LoyaltyPage /></Guard>} />
         <Route path="referrals" element={<Guard perm="members.read"><ReferralsPage /></Guard>} />

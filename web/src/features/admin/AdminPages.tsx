@@ -130,7 +130,7 @@ function BranchDialog({ branch, onClose }: { branch?: any; onClose: () => void }
   const qc = useQueryClient();
   const toast = useToast();
   const { refreshMe } = useAuth();
-  const [f, setF] = useState({ name: branch?.name ?? '', code: branch?.code ?? '', address: branch?.address ?? '', phone: branch?.phone ?? '', email: branch?.email ?? '', isActive: branch?.is_active ?? true });
+  const [f, setF] = useState({ name: branch?.name ?? '', code: branch?.code ?? '', address: branch?.address ?? '', phone: branch?.phone ?? '', email: branch?.email ?? '', isActive: branch?.is_active ?? true, appEnabled: branch?.app_enabled ?? false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => (branch ? api.put(`/admin/branches/${branch.id}`, f) : api.post('/admin/branches', f)),
@@ -150,6 +150,7 @@ function BranchDialog({ branch, onClose }: { branch?: any; onClose: () => void }
           <Field label="Email" error={errors.email}><input className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         </div>
         <label className="check"><input type="checkbox" checked={f.isActive} onChange={(e) => setF({ ...f, isActive: e.target.checked })} />Active</label>
+        <label className="check"><input type="checkbox" checked={f.appEnabled} onChange={(e) => setF({ ...f, appEnabled: e.target.checked })} />Members of this branch can use the LYFT GO app</label>
       </div>
     </Dialog>
   );
@@ -176,7 +177,10 @@ export function BranchesPage() {
                   <div><div className="k">Members</div><div className="v">{number(b.member_count)}</div></div>
                   <div><div className="k">Staff</div><div className="v">{number(b.staff_count)}</div></div>
                 </div>
-                {!b.is_active && <Badge>Inactive</Badge>}
+                <div className="row wrap">
+                  {b.app_enabled ? <Badge tone="success">Member app on</Badge> : <Badge>No member app</Badge>}
+                  {!b.is_active && <Badge>Inactive</Badge>}
+                </div>
               </div>
             </Card>
           ))}
@@ -289,7 +293,7 @@ export function SettingsPage() {
           <Field label="Gym name"><input className="input" value={v.name} onChange={set('name')} /></Field>
           <Field label="Legal name"><input className="input" value={v.legalName} onChange={set('legalName')} /></Field>
           <Field label="GSTIN"><input className="input" value={v.gstin} onChange={set('gstin')} /></Field>
-          <Field label="Invoice prefix" hint="e.g. FRG → FRG-2026-00001"><input className="input" value={v.invoicePrefix} onChange={set('invoicePrefix')} /></Field>
+          <Field label="Invoice prefix" hint="e.g. LYFT → LYFT-2026-00001"><input className="input" value={v.invoicePrefix} onChange={set('invoicePrefix')} /></Field>
         </div>
       </Card>
       <Card title="Renewals" icon={<ShieldCheck />}>

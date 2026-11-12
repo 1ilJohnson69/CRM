@@ -13,19 +13,11 @@ import { relative } from '../../lib/format';
 import { Avatar, Popover, StatusBadge } from '../ui';
 import { NAV } from './nav';
 import { Actions, useActions } from '../../features/actions';
+import { Backdrop, LyftMark, LyftWordmark } from '../brand';
 
+/** Kept for older imports: the LYFT mark on its tile. */
 export function Logo() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
-      <defs>
-        <linearGradient id="logo-gold" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#A67D4C" /><stop offset=".5" stopColor="#CFA56D" /><stop offset="1" stopColor="#ECD19E" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="#0C0708" stroke="rgba(236,209,158,.18)" />
-      <path d="M9 7h14l-2.4 4.2H13.6v3.3h6.2L17.6 18.3h-4V25H9z" fill="url(#logo-gold)" />
-    </svg>
-  );
+  return <span className="lyft-tile"><LyftMark size={22} /></span>;
 }
 
 function Sidebar() {
@@ -34,7 +26,7 @@ function Sidebar() {
     <aside className="sidebar">
       <div className="brand">
         <Logo />
-        <div className="brand-name"><span className="gold-text">FORGE</span><small>Gym OS</small></div>
+        <div className="brand-name"><LyftWordmark height={13} /><small>GO · Gym CRM</small></div>
       </div>
       <nav className="nav" aria-label="Main">
         {NAV.map((g) => {
@@ -261,6 +253,7 @@ export function Shell() {
   });
   return (
     <Actions>
+      <Backdrop />
       <div className={clsx('shell', collapsed && 'collapsed', mobileOpen && 'mobile-open')}>
         <Sidebar />
         {mobileOpen && <div className="overlay" style={{ zIndex: 25 }} onClick={() => setMobileOpen(false)} />}

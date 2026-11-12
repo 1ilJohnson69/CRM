@@ -4,6 +4,7 @@ import { conflict, forbidden, notFound } from '../../lib/errors.js';
 import { issueCheckinToken } from '../ops/attendance.js';
 import { bookMember, cancelBooking } from '../ops/classes.js';
 import { auth, requireMember } from '../../lib/auth.js';
+import { requireAppBranch } from './access.js';
 import { uuid } from '../../lib/http.js';
 import { loadInvoice } from '../billing/routes.js';
 import { streamInvoicePdf } from '../billing/pdf.js';
@@ -20,6 +21,8 @@ import { cancelRegistration, priceFor, registerForEvent } from '../events/routes
 // payment recorded at the desk is visible here immediately.
 export const appRouter = Router();
 appRouter.use(requireMember);
+// Only members of app-enabled branches (LYFT) can use the app.
+appRouter.use(requireAppBranch);
 
 appRouter.get('/', async (req, res) => {
   const memberId = auth(req).memberId!;

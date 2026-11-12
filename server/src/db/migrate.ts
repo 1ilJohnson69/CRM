@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { pool, tx } from './pool.js';
+import { PERMISSIONS } from '../lib/permissions.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
@@ -20,6 +21,16 @@ export async function migrate() {
       await c.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
     });
     console.log(`applied ${file}`);
+  }
+  // Keep the permission catalogue in step with the code so new permissions show up under Roles & Permissions.
+  const hasTable = await pool.query(`SELECT to_regclass('public.permissions') AS t`);
+  if (hasTable.rows[0].t) {
+    for (const p of PERMISSIONS) {
+      await pool.query(
+        `INSERT INTO permissions (key, module, description) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET module = EXCLUDED.module, description = EXCLUDED.description`,
+        [p.key, p.module, p.description],
+      );
+    }
   }
 }
 

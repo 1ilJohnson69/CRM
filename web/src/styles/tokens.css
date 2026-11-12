@@ -1,112 +1,163 @@
-/* Forge design tokens. Dark is the primary, intentionally designed theme;
-   light is its own warm-neutral composition, not an inversion. */
+/* LYFT GO CRM design tokens.
+   Taken from the LYFT brand and the member app: navy ink, cream and brass.
+   Dark ("dusk") is the main theme; light ("morning") is its own warm
+   composition, not an inversion. Panels are glass over the backdrop, so
+   surfaces are translucent and overlays use --pane with a blur. */
 
 :root {
   color-scheme: dark;
   --font: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Urbanist', 'Manrope', ui-sans-serif, system-ui, sans-serif;
 
-  /* Brand */
-  --gold-1: #A67D4C;
-  --gold-2: #CFA56D;
-  --gold-3: #ECD19E;
-  --gold-grad: linear-gradient(90deg, #A67D4C 0%, #CFA56D 50%, #ECD19E 100%);
-  --ember: #903C25;
+  /* Brand (from the app: ink #0E2030, cream #F5EDE1, brass #E2AE65) */
+  --ink: #0E2030;
+  --cream: #F5EDE1;
+  --brass: #E2AE65;
+  --gold-1: #C8913F;
+  --gold-2: #E2AE65;
+  --gold-3: #F2CB8A;
+  --gold-grad: linear-gradient(180deg, #F4CF8E 0%, #D6A052 100%);
+  --ember: #B9623A;
 
-  /* Surfaces */
-  --bg: #0C0708;
-  --surface: #141011;
-  --surface-2: #1B1617;
-  --surface-3: #241E1F;
-  --surface-hover: #2A2324;
-  --border: rgba(236, 209, 158, 0.07);
-  --border-strong: rgba(236, 209, 158, 0.14);
-  --overlay: rgba(6, 3, 4, 0.72);
+  /* Backdrop */
+  --sky-top: #0A1420;
+  --sky-mid: #172636;
+  --sky-low: #3B2B30;
+  --horizon: #C98A4E;
+  --sun: rgba(242, 203, 138, 0.38);
+  --bar-light: rgba(244, 207, 142, 0.55);
+  --grain: 0.07;
+
+  /* Glass surfaces */
+  --bg: #05121C;
+  --surface: rgba(10, 24, 34, 0.55);
+  --surface-2: rgba(255, 255, 255, 0.045);
+  --surface-3: rgba(255, 255, 255, 0.09);
+  --surface-hover: rgba(255, 255, 255, 0.085);
+  --surface-solid: #0E1F2C;
+  --pane: rgba(8, 20, 30, 0.9);
+  --glass-blur: blur(20px) saturate(1.35);
+  --control: rgba(255, 255, 255, 0.07);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --overlay: rgba(5, 10, 16, 0.55);
 
   /* Text */
-  --text: #F5EFE8;
-  --text-2: #A99F99;
-  --text-3: #6F6562;
-  --text-on-accent: #1A1108;
+  --text: #F5EDE1;
+  --text-2: rgba(245, 237, 225, 0.68);
+  --text-3: rgba(245, 237, 225, 0.44);
+  --text-on-accent: #1A1206;
 
   /* Accent */
-  --accent: #CFA56D;
-  --accent-strong: #ECD19E;
-  --accent-soft: rgba(207, 165, 109, 0.12);
-  --accent-ring: rgba(207, 165, 109, 0.35);
-  --glow: radial-gradient(60% 80% at 0% 0%, rgba(144, 60, 37, 0.38), transparent 70%);
-  --glow-soft: radial-gradient(70% 90% at 100% 0%, rgba(144, 60, 37, 0.16), transparent 70%);
+  --accent: #E2AE65;
+  --accent-strong: #F2CB8A;
+  --accent-soft: rgba(226, 174, 101, 0.14);
+  --accent-ring: rgba(226, 174, 101, 0.42);
+  --primary-bg: #EBC07E;
+  --primary-fg: #1A1206;
+  --glow: radial-gradient(70% 90% at 0% 0%, rgba(226, 174, 101, 0.16), transparent 70%);
+  --glow-soft: radial-gradient(70% 90% at 100% 0%, rgba(226, 174, 101, 0.08), transparent 70%);
 
   /* Status (reserved — never reused for series) */
-  --success: #8CCB6E;
-  --success-soft: rgba(140, 203, 110, 0.12);
-  --warning: #F4C95D;
-  --warning-soft: rgba(244, 201, 93, 0.12);
-  --danger: #FF6B6B;
-  --danger-soft: rgba(255, 107, 107, 0.12);
-  --info: #8FB3E8;
-  --info-soft: rgba(143, 179, 232, 0.12);
-  --neutral-soft: rgba(169, 159, 153, 0.12);
+  --success: #5ED196;
+  --success-soft: rgba(94, 209, 150, 0.14);
+  --warning: #F2C063;
+  --warning-soft: rgba(242, 192, 99, 0.14);
+  --danger: #F2707F;
+  --danger-soft: rgba(242, 112, 127, 0.14);
+  --info: #74B8F2;
+  --info-soft: rgba(116, 184, 242, 0.14);
+  --neutral-soft: rgba(245, 237, 225, 0.08);
 
-  /* Categorical series — validated for the dark surface (fixed order) */
-  --series-1: #B8832A; /* membership */
-  --series-2: #3E9E7A; /* personal training */
-  --series-3: #D85A3C; /* classes */
-  --series-4: #8780E6; /* products */
-  --series-5: #C9548E; /* other */
+  /* Categorical series — brass, the app's distance green and energy blue first */
+  --series-1: #E2AE65; /* membership */
+  --series-2: #4CC77F; /* personal training */
+  --series-3: #5AAEF0; /* classes */
+  --series-4: #B79CF2; /* salon / products */
+  --series-5: #F07E9B; /* other */
+
+  /* One-colour tones (membership health): brass, light to deep */
+  --mono-1: #F6D9A4;
+  --mono-2: #E8B76F;
+  --mono-3: #CF9A4E;
+  --mono-4: #AF7C3A;
+  --mono-5: #8A5F2C;
+  --mono-6: #5F4423;
 
   /* Shape & rhythm */
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.9);
-  --shadow-pop: 0 24px 64px -24px rgba(0, 0, 0, 0.85), 0 0 0 1px var(--border-strong);
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 30px 80px -30px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border-strong);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sidebar-w: 248px;
-  --sidebar-w-collapsed: 72px;
-  --topbar-h: 64px;
+  --sidebar-w: 252px;
+  --sidebar-w-collapsed: 80px;
+  --topbar-h: 68px;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #F3F1EC;
-  --surface: #FFFFFF;
-  --surface-2: #F8F6F2;
-  --surface-3: #EFEBE4;
-  --surface-hover: #F1EDE6;
-  --border: rgba(40, 28, 20, 0.08);
-  --border-strong: rgba(40, 28, 20, 0.14);
-  --overlay: rgba(30, 22, 18, 0.35);
+  --sky-top: #E9E2D7;
+  --sky-mid: #F2ECE3;
+  --sky-low: #F4DCC2;
+  --horizon: #E8B57A;
+  --sun: rgba(255, 238, 205, 0.9);
+  --bar-light: rgba(214, 160, 82, 0.32);
+  --grain: 0.05;
 
-  --text: #1E1817;
-  --text-2: #625A56;
-  --text-3: #958B86;
-  --text-on-accent: #1A1108;
+  --bg: #DCEAF6;
+  --surface: rgba(255, 255, 255, 0.4);
+  --surface-2: rgba(255, 255, 255, 0.34);
+  --control: rgba(255, 255, 255, 0.55);
+  --surface-3: rgba(14, 32, 48, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.78);
+  --surface-solid: #F7FAFD;
+  --pane: rgba(250, 252, 255, 0.9);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  --border: rgba(14, 32, 48, 0.08);
+  --border-strong: rgba(14, 32, 48, 0.14);
+  --overlay: rgba(14, 32, 60, 0.25);
 
-  --accent: #A67D4C;
-  --accent-strong: #8A6236;
-  --accent-soft: rgba(166, 125, 76, 0.12);
-  --accent-ring: rgba(166, 125, 76, 0.35);
-  --glow: radial-gradient(60% 80% at 0% 0%, rgba(207, 165, 109, 0.28), transparent 70%);
-  --glow-soft: radial-gradient(70% 90% at 100% 0%, rgba(207, 165, 109, 0.14), transparent 70%);
+  --text: #0E2030;
+  --text-2: rgba(14, 32, 48, 0.66);
+  --text-3: rgba(14, 32, 48, 0.44);
+  --text-on-accent: #FFFFFF;
 
-  --success: #3E8A3A;
-  --success-soft: rgba(62, 138, 58, 0.1);
-  --warning: #A86B00;
-  --warning-soft: rgba(212, 150, 30, 0.14);
-  --danger: #C63B3B;
-  --danger-soft: rgba(198, 59, 59, 0.1);
-  --info: #3667B0;
-  --info-soft: rgba(54, 103, 176, 0.1);
-  --neutral-soft: rgba(98, 90, 86, 0.1);
+  --accent: #A66A1E;
+  --accent-strong: #8A5514;
+  --accent-soft: rgba(166, 106, 30, 0.12);
+  --accent-ring: rgba(166, 106, 30, 0.35);
+  --primary-bg: #0E2030;
+  --primary-fg: #F5EDE1;
+  --glow: radial-gradient(70% 90% at 0% 0%, rgba(226, 174, 101, 0.22), transparent 70%);
+  --glow-soft: radial-gradient(70% 90% at 100% 0%, rgba(226, 174, 101, 0.12), transparent 70%);
 
-  /* Categorical series — validated for the light surface (same order) */
-  --series-1: #A8741F;
-  --series-2: #17876F;
-  --series-3: #C84B2F;
-  --series-4: #6B5DD3;
-  --series-5: #B8457A;
+  --success: #23875A;
+  --success-soft: rgba(35, 135, 90, 0.11);
+  --warning: #9C6400;
+  --warning-soft: rgba(212, 150, 30, 0.15);
+  --danger: #C2364C;
+  --danger-soft: rgba(194, 54, 76, 0.1);
+  --info: #2C6CB0;
+  --info-soft: rgba(44, 108, 176, 0.1);
+  --neutral-soft: rgba(14, 32, 48, 0.06);
 
-  --shadow: 0 1px 2px rgba(40, 28, 20, 0.04), 0 10px 28px -20px rgba(40, 28, 20, 0.3);
-  --shadow-pop: 0 24px 56px -24px rgba(40, 28, 20, 0.35), 0 0 0 1px var(--border-strong);
+  --mono-1: #6B3F0C;
+  --mono-2: #8C5716;
+  --mono-3: #AB7126;
+  --mono-4: #C69145;
+  --mono-5: #DCB377;
+  --mono-6: #EBD2A6;
+
+  --series-1: #B9792A;
+  --series-2: #23935A;
+  --series-3: #2F7FD0;
+  --series-4: #7D63D6;
+  --series-5: #D0507A;
+
+  --shadow: 0 18px 40px -30px rgba(20, 50, 90, 0.35);
+  --shadow-pop: 0 30px 70px -30px rgba(20, 50, 90, 0.4), 0 0 0 1px var(--border-strong);
 }

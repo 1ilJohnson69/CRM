@@ -150,7 +150,8 @@ attendanceRouter.get('/lookup', can('attendance.checkin'), async (req, res) => {
 
 attendanceRouter.get('/', can('attendance.read'), async (req, res) => {
   const q = paginationSchema
-    .extend({ date: isoDate.optional(), memberId: uuid.optional(), status: z.enum(['allowed', 'denied', 'override']).optional(), method: z.string().optional() })
+    .extend({ date: isoDate.optional(), memberId: uuid.optional(), status: z.enum(['allowed', 'denied', 'override']).optional(), method: z.string().optional(),
+      search: z.string().trim().optional(), inside: z.coerce.boolean().optional() })
     .parse(req.query);
   const params: unknown[] = [auth(req).orgId, branchScope(req)];
   const where = [`a.organization_id = $1`, `a.branch_id = ANY($2)`];
@@ -162,9 +163,12 @@ attendanceRouter.get('/', can('attendance.read'), async (req, res) => {
   if (q.memberId) add(`a.member_id = $?`, q.memberId);
   if (q.status) add(`a.status = $?`, q.status);
   if (q.method) add(`a.method = $?`, q.method);
+  if (q.search) add(`(u.full_name ILIKE '%' || $? || '%' OR m.member_code ILIKE $?)`, q.search);
+  if (q.inside) where.push(`a.status <> 'denied' AND a.checked_out_at IS NULL AND a.checked_in_at >= current_date`);
   params.push(q.pageSize, (q.page - 1) * q.pageSize);
   const rows = await query(
     `SELECT a.*, u.full_name AS member_name, m.member_code, b.name AS branch_name, ru.full_name AS recorded_by_name,
+            CASE WHEN a.checked_out_at IS NOT NULL THEN round(extract(epoch FROM a.checked_out_at - a.checked_in_at) / 60)::int END AS minutes,
             count(*) OVER() AS total_count
        FROM attendance a JOIN members m ON m.id = a.member_id JOIN users u ON u.id = m.user_id
        JOIN branches b ON b.id = a.branch_id LEFT JOIN users ru ON ru.id = a.recorded_by

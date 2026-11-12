@@ -225,7 +225,10 @@ function AppTab({ m }: { m: any }) {
             <dt>Gym access</dt><dd><StatusBadge status={m.current_membership?.status ?? 'none'} /></dd>
           </dl>
           {creds && <CredentialsCard login={creds.login} password={creds.temporaryPassword} />}
-          {can('members.credentials') && (
+          {m.branch_app_enabled === false && (
+            <Alert tone="info">The LYFT GO app is only for members of app-enabled branches. {m.branch_name} members can't sign in to the app.</Alert>
+          )}
+          {can('members.credentials') && m.branch_app_enabled !== false && (
             <div className="row wrap">
               <Button icon={<KeyRound />} loading={issue.isPending} onClick={() => issue.mutate()}>{m.has_app_access ? 'Reset password' : 'Issue credentials'}</Button>
               <Button variant={m.app_active ? 'danger' : undefined} loading={toggle.isPending} onClick={() => toggle.mutate()}>{m.app_active ? 'Disable app access' : 'Enable app access'}</Button>
