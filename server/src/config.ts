@@ -17,6 +17,17 @@ export const config = {
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS ?? 30),
   uploadDir: process.env.UPLOAD_DIR ?? new URL('../uploads/', import.meta.url).pathname,
   corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(','),
+  // LYFT GO app sign-in. Test numbers (ten digits) sign in with a fixed code and are sent nothing:
+  // in development the app's demo numbers; in production only the App Review account's.
+  app: {
+    testPhones: (process.env.APP_TEST_PHONES ?? (isProd ? '' : '7032028429,9000000001,9000000002,9000000003,9000000004,9000000005,9000000006,9000000007,9000000008,9000000009'))
+      .split(',').map((s) => s.replace(/\D/g, '')).filter((s) => s.length === 10),
+    testCode: process.env.APP_TEST_CODE ?? '123456',
+    // Bump when the privacy policy or terms change: people signing in again accept them again.
+    policyVersion: process.env.APP_POLICY_VERSION ?? '2026-10',
+    minAge: 18,
+    dayPassDays: 7,
+  },
   // Messaging gateways are plain HTTPS webhooks so any WhatsApp/SMS/email
   // provider (or an adapter in front of one) can be plugged in. Secrets stay
   // server-side; the CRM only ever reports whether a channel is connected.

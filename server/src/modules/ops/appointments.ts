@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { one, pool, query, tx } from '../../db/pool.js';
-import { assertBranch, auth, branchScope, can } from '../../lib/auth.js';
+import { requireAllBranches, assertBranch, auth, branchScope, can } from '../../lib/auth.js';
 import { audit, notify } from '../../lib/audit.js';
 import { badRequest, conflict, HttpError, notFound } from '../../lib/errors.js';
 import { addToDate, isoDate, round2, uuid } from '../../lib/http.js';
@@ -293,6 +293,7 @@ const packageSchema = z.object({
 });
 
 ptRouter.post('/packages', can('pt.manage'), async (req, res) => {
+  requireAllBranches(req, 'PT packages and prices');
   const b = packageSchema.parse(req.body);
   res.status(201).json(await one(
     `INSERT INTO pt_packages (organization_id, name, description, sessions, validity_days, price, tax_rate, status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
@@ -301,6 +302,7 @@ ptRouter.post('/packages', can('pt.manage'), async (req, res) => {
 });
 
 ptRouter.put('/packages/:id', can('pt.manage'), async (req, res) => {
+  requireAllBranches(req, 'PT packages and prices');
   const b = packageSchema.parse(req.body);
   const row = await one(
     `UPDATE pt_packages SET name=$3, description=$4, sessions=$5, validity_days=$6, price=$7, tax_rate=$8, status=$9 WHERE id=$1 AND organization_id=$2 RETURNING *`,

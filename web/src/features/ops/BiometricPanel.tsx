@@ -82,7 +82,7 @@ function DeviceDialog({ device, onClose, prefillSerial }: { device: Device | nul
       <div className="form">
         {error && <Alert>{error}</Alert>}
         <div className="grid g-2">
-          <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Madhavadhara entrance" /></Field>
+          <Field label="Name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Marripalem entrance" /></Field>
           <Field label="Branch"><select className="select" value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>{me?.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
         </div>
         {!device && (

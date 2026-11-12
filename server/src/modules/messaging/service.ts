@@ -164,3 +164,14 @@ export async function dispatchOutbox() {
   }
   return batch.length;
 }
+
+/**
+ * Sends one message straight through a channel's gateway, outside the outbox: for sign-in codes,
+ * which must arrive in seconds and never wait in the manual queue or for quiet hours.
+ * Returns false when no gateway is connected for that channel.
+ */
+export async function sendDirect(channel: 'whatsapp' | 'sms', to: string, body: string, reference: string) {
+  if (!config.messaging[channel].url) return false;
+  await post(channel, { id: reference, recipient: to, subject: null, body });
+  return true;
+}

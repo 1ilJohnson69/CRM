@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { one, query, tx } from '../../db/pool.js';
-import { auth, branchScope, can } from '../../lib/auth.js';
+import { requireAllBranches, auth, branchScope, can } from '../../lib/auth.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { paginationSchema, paged, uuid } from '../../lib/http.js';
@@ -335,6 +335,7 @@ const templateSchema = z.object({
 });
 
 templatesRouter.post('/', can('templates.manage'), async (req, res) => {
+  requireAllBranches(req, 'message templates');
   const b = templateSchema.parse(req.body);
   const key = `${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}_${Date.now().toString(36)}`;
   res.status(201).json(
@@ -346,6 +347,7 @@ templatesRouter.post('/', can('templates.manage'), async (req, res) => {
 });
 
 templatesRouter.put('/:id', can('templates.manage'), async (req, res) => {
+  requireAllBranches(req, 'message templates');
   const id = uuid.parse(req.params.id);
   const b = templateSchema.parse(req.body);
   const row = await tx(async (c) => {

@@ -81,6 +81,8 @@ export const DEFAULT_ROLES: {
     permissions: all.filter((p) => ![
       'branches.manage', 'roles.manage', 'settings.manage', 'automations.manage', 'finance.insights', 'reports.read', 'audit.read',
       'staff.salary', 'expenses.read', 'expenses.manage', 'payments.void', 'outlets.manage', 'announcements.send', 'marketing.manage',
+      // Prices, staff logins and message templates belong to the owner: a branch's manager runs their branch, not the business.
+      'plans.manage', 'staff.manage', 'templates.manage',
     ].includes(p)),
   },
   {

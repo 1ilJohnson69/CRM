@@ -1,4 +1,4 @@
-# Forge — Gym Management CRM
+# LYFT GO — Gym CRM
 
 The admin operating system for a gym. The CRM and the Member App share **one
 backend, one database and one identity per person**. Staff record payments
@@ -105,7 +105,7 @@ member's app) updates in the same database transaction.
 Requirements: Node 20+, PostgreSQL 14+.
 
 ```bash
-createdb forge_crm                       # or point DATABASE_URL elsewhere
+createdb lyftgo_crm                      # or point DATABASE_URL elsewhere
 cp server/.env.example server/.env       # set JWT_SECRET for anything non-local
 npm run setup                            # installs server/ and web/
 npm run db:seed                          # migrates + loads demo data (safe to re-run: only fills missing modules)
@@ -113,10 +113,22 @@ npm run dev:server                       # API on :4000 (runs migrations on boot
 npm run dev:web                          # CRM on :5173 (proxies /api)
 ```
 
-Demo staff logins (password `Forge@2026`): `admin@forge.fit` (Super Admin),
-`meera@forge.fit` (Branch Manager), `sneha@forge.fit` (Front Desk),
-`accounts@forge.fit` (Accountant), `rohan@forge.fit` (Trainer). Seeded members can sign in to the Member
-App API with their phone/email and `Member@2026`.
+Demo staff logins (password `Lyft@2026`): `murali@lyftgo.in` (Owner), `meera@lyftgo.in` (LYFT manager),
+`arjun@lyftgo.in` (Marripalem manager), `sneha@lyftgo.in` / `rahul@lyftgo.in` / `divya@lyftgo.in` (front desk at
+LYFT / Marripalem / Simhachalam), `accounts@lyftgo.in` (Accountant), `rohan@lyftgo.in` (Trainer),
+`counter@lyftgo.in` (café and salon counter). The LYFT GO app's demo numbers sign in with code `123456`.
+
+## LYFT GO additions (Nov 2026)
+
+- **Branches:** LYFT (the only branch with the member app), Marripalem and Simhachalam. Branch staff can't reach
+  another branch. Prices, staff logins, loyalty rules and message templates belong to the owner.
+- **App sign-in by phone code** (`/api/app`). LYFT members confirm the desk's record. Everyone else, including
+  Marripalem and Simhachalam members, is a guest who sees the app as someone new, becomes an enquiry and can claim
+  one free day pass. The front desk scans the pass.
+- **Bringing members over** from a branch's previous software:
+  `cd server && npm run import -- --branch Marripalem --file export.csv` (dry run), then `--commit`.
+- **Checks:** `cd server && npm run check` (74 end-to-end assertions against the running API).
+- Plus the café and salon counter, fingerprint attendance and announcements (see `CLAUDE.md`).
 
 ## Key design decisions
 
@@ -209,6 +221,11 @@ GET /access/check?code=
 
 GET/POST/PUT /admin/branches|staff|roles      GET /admin/permissions
 GET/PUT /admin/organization                   GET /admin/audit-logs
+
+# LYFT GO app sign-in (members and guests)
+POST /app/send-code {phone}   POST /app/verify {phone, code}
+GET /app/account   POST /app/consent {offers}   POST /app/about   POST /app/link {memberCode}   POST /app/not-me   POST /app/day-pass
+GET /day-passes   POST /day-passes/check {code}   POST /day-passes/:id/use        (front desk)
 
 # Member App
 GET /me   GET /me/memberships|payments|invoices|notifications|attendance|classes|pt|appointments|checkin-code

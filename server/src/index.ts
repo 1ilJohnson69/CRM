@@ -16,6 +16,7 @@ import { insightsRouter } from './modules/dashboard/insights.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { commonRouter } from './modules/common/routes.js';
 import { appRouter } from './modules/app/routes.js';
+import { appAccountRouter, appSignInRouter, dayPassesRouter } from './modules/app/signin.js';
 import { leadsRouter } from './modules/crm/leads.js';
 import { communicationsRouter, followUpsRouter, templatesRouter } from './modules/crm/engagement.js';
 import { segmentsRouter } from './modules/crm/segments.js';
@@ -50,6 +51,9 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/me', authenticate, appRouter);
+// LYFT GO app sign-in by phone code (members and guests), the app account and the free day pass.
+app.use('/api/app', appSignInRouter);
+app.use('/api/app', authenticate, appAccountRouter);
 // Gym-PC bridge programs forward fingerprint punches with a per-device key.
 app.use('/api/biometric-bridge', bridgeRouter);
 
@@ -75,6 +79,7 @@ staff.use('/pt', ptRouter);
 staff.use('/fitness', fitnessRouter);
 staff.use('/outlets', outletsRouter);
 staff.use('/announcements', announcementsRouter);
+staff.use('/day-passes', dayPassesRouter);
 staff.use('/biometric', biometricRouter);
 staff.use('/expenses', expensesRouter);
 staff.use('/employees', employeesRouter);

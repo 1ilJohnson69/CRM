@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { one, query, tx } from '../../db/pool.js';
-import { auth, branchScope, can } from '../../lib/auth.js';
+import { requireAllBranches, auth, branchScope, can } from '../../lib/auth.js';
 import { audit } from '../../lib/audit.js';
 import { forbidden, notFound } from '../../lib/errors.js';
 import { isoDate, paginationSchema, paged, uuid } from '../../lib/http.js';
@@ -86,10 +86,12 @@ async function savePlan(req: any, id: string | null, body: z.infer<typeof planSc
 }
 
 plansRouter.post('/', can('plans.manage'), async (req, res) => {
+  requireAllBranches(req, 'plans and prices');
   res.status(201).json(await savePlan(req, null, planSchema.parse(req.body)));
 });
 
 plansRouter.put('/:id', can('plans.manage'), async (req, res) => {
+  requireAllBranches(req, 'plans and prices');
   res.json(await savePlan(req, uuid.parse(req.params.id), planSchema.parse(req.body)));
 });
 

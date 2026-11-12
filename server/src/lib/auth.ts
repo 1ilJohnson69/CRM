@@ -10,7 +10,7 @@ import { PERMISSIONS, type Permission } from './permissions.js';
 export interface AuthContext {
   userId: string;
   orgId: string;
-  kind: 'staff' | 'member';
+  kind: 'staff' | 'member' | 'guest';
   fullName: string;
   roleKey: string | null;
   permissions: Set<string>;
@@ -149,4 +149,40 @@ export function branchScope(req: Request): string[] {
 
 export function assertBranch(req: Request, branchId: string) {
   if (!auth(req).branchIds.includes(branchId)) throw forbidden('You do not have access to that branch');
+}
+
+/**
+ * For things that apply to every branch at once (plan prices, PT package prices, loyalty rules,
+ * message templates): only staff who see every branch (the owner) may change them, whatever
+ * permissions a role has been given.
+ */
+export function requireAllBranches(req: Request, what = 'this') {
+  if (!auth(req).allBranches) throw forbidden(`Only the owner can change ${what}: it applies to every branch`);
+}
+
+/**
+ * Whether the caller may edit or reset the password of another staff member. They must be
+ * reachable (every branch they work at is one of the caller's), and hold no more access than
+ * the caller: a branch login can never touch the owner, an all-branch role, or anyone with a
+ * permission the caller lacks.
+ */
+export async function assertCanManageStaff(req: Request, targetId: string) {
+  const ctx = auth(req);
+  const t = await one(
+    `SELECT u.id, r.key AS role_key, COALESCE(r.all_branches, false) AS all_branches,
+            COALESCE((SELECT array_agg(sb.branch_id) FROM staff_branches sb WHERE sb.user_id = u.id), '{}') AS branch_ids,
+            COALESCE((SELECT array_agg(rp.permission_key) FROM role_permissions rp WHERE rp.role_id = u.role_id), '{}') AS perms
+       FROM users u LEFT JOIN roles r ON r.id = u.role_id
+      WHERE u.id = $1 AND u.organization_id = $2 AND u.kind = 'staff'`,
+    [targetId, ctx.orgId],
+  );
+  if (!t) return null;
+  if (ctx.roleKey === 'super_admin') return t;
+  const outOfReach =
+    t.role_key === 'super_admin' ||
+    (t.all_branches && !ctx.allBranches) ||
+    (t.branch_ids as string[]).some((b) => !ctx.branchIds.includes(b)) ||
+    (t.perms as string[]).some((p) => !ctx.permissions.has(p));
+  if (outOfReach) throw forbidden('You cannot change an employee with more access than your own');
+  return t;
 }

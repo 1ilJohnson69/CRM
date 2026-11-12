@@ -26,7 +26,7 @@ const loginSchema = z.object({
   client: z.enum(['crm', 'app']).default('crm'),
 });
 
-async function issueSession(userId: string, orgId: string, client: 'crm' | 'app', userAgent?: string, ip?: string) {
+export async function issueSession(userId: string, orgId: string, client: 'crm' | 'app', userAgent?: string, ip?: string) {
   const refresh = newRefreshToken();
   await pool.query(
     `INSERT INTO sessions (user_id, refresh_token_hash, client, user_agent, ip, expires_at)
@@ -64,7 +64,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   const id = body.identifier.toLowerCase();
   const user = await one(
     `SELECT id, organization_id, kind, password_hash, is_active FROM users
-      WHERE lower(email) = $1 OR phone = $2 LIMIT 1`,
+      WHERE kind IN ('staff', 'member') AND (lower(email) = $1 OR phone = $2) LIMIT 1`,
     [id, body.identifier.replace(/[\s-]/g, '')],
   );
   const ok = user?.password_hash && (await verifyPassword(body.password, user.password_hash));
@@ -81,13 +81,15 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
 authRouter.post('/refresh', async (req, res) => {
   const { refreshToken } = z.object({ refreshToken: z.string().min(10) }).parse(req.body);
   const session = await one(
-    `SELECT s.id, s.user_id, s.client, u.organization_id, u.is_active
+    `SELECT s.id, s.user_id, s.client, u.organization_id, u.is_active, u.kind
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.refresh_token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
     [sha256(refreshToken)],
   );
   if (!session || !session.is_active) throw unauthorized('Session expired');
-  if (session.client === 'app' && !(await memberAppAllowed(session.user_id))) throw unauthorized(APP_BRANCH_ONLY);
+  // Guests (people who aren't members of an app branch) keep their app session; members of branches
+  // without the app never get one.
+  if (session.client === 'app' && session.kind === 'member' && !(await memberAppAllowed(session.user_id))) throw unauthorized(APP_BRANCH_ONLY);
   // Rotate: the old refresh token stops working as soon as it is used.
   await pool.query(`UPDATE sessions SET revoked_at = now() WHERE id = $1`, [session.id]);
   const tokens = await issueSession(session.user_id, session.organization_id, session.client, req.get('user-agent'), req.ip);

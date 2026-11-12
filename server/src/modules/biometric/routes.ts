@@ -130,7 +130,9 @@ biometricRouter.get('/devices', can('attendance.read'), async (req, res) => {
     [auth(req).orgId, branchScope(req)],
   );
   const known = new Set(devices.map((d) => String(d.serial_number ?? '').toUpperCase()));
-  res.json({ devices, waiting: [...waiting.values()].filter((w) => !known.has(w.serial.toUpperCase())) });
+  // Scanners knocking before anyone added them could be any branch's: only the owner sees them, so a
+  // branch can't claim another branch's new scanner (its punches would land in the wrong branch).
+  res.json({ devices, waiting: auth(req).allBranches ? [...waiting.values()].filter((w) => !known.has(w.serial.toUpperCase())) : [] });
 });
 
 const deviceSchema = z.object({

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CalendarClock, CalendarPlus, CheckCircle2, Contact, CreditCard, DoorOpen, Dumbbell, LogOut, QrCode, RefreshCw, ScanLine, ShieldAlert, UserPlus, Users, XCircle,
+  CalendarClock, CalendarPlus, CheckCircle2, Contact, CreditCard, DoorOpen, Dumbbell, LogOut, QrCode, RefreshCw, ScanLine, ShieldAlert, Ticket, UserPlus, Users, XCircle,
 } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -14,6 +14,39 @@ import { BookClassDialog, CapacityBar } from './ClassesPage';
 import { AppointmentActions, AppointmentDialog, APPT_LABEL, SellPtDialog, timeLabel, type AppointmentPreset } from './common';
 
 type Result = { member: any; allowed: boolean; reason: string; status?: string; duplicate?: boolean; checkedIn: boolean; at?: string };
+type DayPass = { id: string; code: string; name: string | null; phone: string; claimed_on: string; valid_until: string; used_on: string | null; used_by_name: string | null; state: 'valid' | 'used' | 'expired' | 'not-yet' };
+
+/** A LYFT GO app day pass (`LYFT|trial|…` scanned, or `T-4821` typed): one free visit for someone new. */
+const isDayPass = (c: string) => c.startsWith('LYFT|trial|') || /^t-?\d{4,5}$/i.test(c.replace(/\s/g, ''));
+const PASS_WORDS: Record<DayPass['state'], string> = { valid: 'Free day pass', used: 'Day pass already used', expired: 'Day pass ran out', 'not-yet': 'Day pass not valid yet' };
+
+const phoneLabel = (p: string) => p.replace(/^\+91(\d{5})(\d{5})$/, '$1 $2');
+
+function DayPassVerdict({ p, onUse, busy, admitted }: { p: DayPass | null; onUse: () => void; busy: boolean; admitted: boolean }) {
+  const { can } = useAuth();
+  if (!p) {
+    return (
+      <div className="verdict no">
+        <div style={{ flex: 1 }}><div className="big"><XCircle />Not a genuine day pass</div>
+          <div className="muted" style={{ marginTop: 2 }}>The code was changed, or it belongs to another branch. Ask them to open the pass in the LYFT GO app again.</div></div>
+      </div>
+    );
+  }
+  const ok = p.state === 'valid' || admitted;
+  return (
+    <div className={`verdict ${ok ? 'ok' : 'no'}`}>
+      <Avatar name={p.name ?? 'Guest'} size="lg" />
+      <div style={{ flex: 1, minWidth: 220 }}>
+        <div className="big">{admitted ? <CheckCircle2 /> : ok ? <Ticket /> : <XCircle />}{admitted ? 'Let in on their free day pass' : PASS_WORDS[p.state]}</div>
+        <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{p.name ?? 'App visitor'} <span className="faint" style={{ fontSize: 13, fontWeight: 600 }}>{p.code}</span></div>
+        <div className="muted" style={{ marginTop: 2 }}>
+          {p.state === 'used' ? `Used ${date(p.used_on)}${p.used_by_name ? ` · let in by ${p.used_by_name}` : ''}` : `Claimed ${date(p.claimed_on)} · valid until ${date(p.valid_until)}`} · {phoneLabel(p.phone)}
+        </div>
+      </div>
+      {p.state === 'valid' && can('attendance.checkin') && <Button variant="primary" size="lg" icon={<DoorOpen />} loading={busy} onClick={onUse}>Let them in</Button>}
+    </div>
+  );
+}
 
 function MemberVerdict({ r, onOverride, onCheckIn, busy }: { r: Result; onOverride: () => void; onCheckIn: () => void; busy: boolean }) {
   const { can } = useAuth();
@@ -67,6 +100,7 @@ export function FrontDeskPage() {
   const [code, setCode] = useState('');
   const [auto, setAuto] = useState(() => { try { return localStorage.getItem('forge.desk.auto') !== 'off'; } catch { return true; } });
   const [result, setResult] = useState<Result | null>(null);
+  const [pass, setPass] = useState<{ pass: DayPass | null; admitted?: boolean } | null>(null);
   const [notFound, setNotFound] = useState('');
   const [override, setOverride] = useState(false);
   const [reason, setReason] = useState('');
@@ -93,6 +127,17 @@ export function FrontDeskPage() {
     onError: (e, c) => (e instanceof ApiError && e.status === 404 ? setNotFound(c) : toast('error', e instanceof ApiError ? e.message : 'Failed')),
   });
   const out = useMutation({ mutationFn: (id: string) => api.post(`/attendance/${id}/check-out`), onSuccess: () => qc.invalidateQueries({ queryKey: ['attendance-live'] }) });
+  const passes = useQuery({ queryKey: ['day-passes', 'valid'], queryFn: () => api.get<DayPass[]>('/day-passes', { state: 'valid' }), enabled: can('attendance.read') });
+  const checkPass = useMutation({
+    mutationFn: (c: string) => api.post<{ genuine: boolean; pass: DayPass | null }>('/day-passes/check', { code: c }),
+    onSuccess: (r) => setPass({ pass: r.genuine ? r.pass : null }),
+    onError: (e, c) => (e instanceof ApiError && e.status === 404 ? setNotFound(c) : toast('error', e instanceof ApiError ? e.message : 'Failed')),
+  });
+  const admitPass = useMutation({
+    mutationFn: (id: string) => api.post<DayPass>(`/day-passes/${id}/use`),
+    onSuccess: (p) => { setPass({ pass: p, admitted: true }); toast('success', `${p.name ?? 'Visitor'} let in on their free day pass`); qc.invalidateQueries({ queryKey: ['day-passes'] }); },
+    onError: (e) => toast('error', e instanceof ApiError ? e.message : 'Failed'),
+  });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -100,7 +145,9 @@ export function FrontDeskPage() {
     if (c.length < 2) return;
     setNotFound('');
     setResult(null);
-    if (auto && can('attendance.checkin')) checkIn.mutate({ code: c });
+    setPass(null);
+    if (isDayPass(c)) checkPass.mutate(c);
+    else if (auto && can('attendance.checkin')) checkIn.mutate({ code: c });
     else lookup.mutate(c);
     setCode('');
   };
@@ -125,21 +172,23 @@ export function FrontDeskPage() {
         <div className="stack">
           <form className="scan" onSubmit={submit}>
             <ScanLine />
-            <input ref={input} value={code} onChange={(e) => setCode(e.target.value)} disabled={needsBranch} placeholder={needsBranch ? 'Choose a branch first' : 'M10234, 98450 12345 or scan QR…'} aria-label="Member ID, phone or QR code" autoComplete="off" />
+            <input ref={input} value={code} onChange={(e) => setCode(e.target.value)} disabled={needsBranch} placeholder={needsBranch ? 'Choose a branch first' : 'M10234, 98450 12345, T-4821 or scan QR…'} aria-label="Member ID, phone, day pass or QR code" autoComplete="off" />
             <span className="scan-hint">Enter ↵</span>
           </form>
           <div className="row between">
             <label className="check"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); try { localStorage.setItem('forge.desk.auto', e.target.checked ? 'on' : 'off'); } catch { /* ignore */ } }} />Check in automatically when allowed</label>
             <span className="faint" style={{ fontSize: 12 }}><QrCode size={12} style={{ verticalAlign: -1 }} /> Member app QR codes refresh every 2 minutes</span>
           </div>
-          {notFound && <Alert tone="warning">No member found for “{notFound}”. {can('members.write') && <button className="chip" onClick={actions.addMember}>Register</button>} {can('leads.write') && <button className="chip" onClick={actions.addLead}>Add as lead</button>}</Alert>}
-          {(checkIn.isPending || lookup.isPending) && <Skeleton h={160} />}
+          {notFound && isDayPass(notFound) && <Alert tone="warning">No day pass {notFound.toUpperCase()} at this branch.</Alert>}
+          {notFound && !isDayPass(notFound) && <Alert tone="warning">No member found for “{notFound}”. {can('members.write') && <button className="chip" onClick={actions.addMember}>Register</button>} {can('leads.write') && <button className="chip" onClick={actions.addLead}>Add as lead</button>}</Alert>}
+          {(checkIn.isPending || lookup.isPending || checkPass.isPending) && <Skeleton h={160} />}
+          {pass && <DayPassVerdict p={pass.pass} admitted={!!pass.admitted} busy={admitPass.isPending} onUse={() => pass.pass && admitPass.mutate(pass.pass.id)} />}
           {result && (
             <MemberVerdict r={result} busy={checkIn.isPending}
               onCheckIn={() => checkIn.mutate({ memberId: result.member.id })}
               onOverride={() => setOverride(true)} />
           )}
-          {!result && !checkIn.isPending && !lookup.isPending && !notFound && (
+          {!result && !pass && !checkIn.isPending && !lookup.isPending && !checkPass.isPending && !notFound && (
             <Card><Empty icon={<ScanLine size={20} />} title="Ready for the next member">Entry is checked against membership status, expiry, freezes and home branch.</Empty></Card>
           )}
           <div className="grid g-2">
@@ -169,6 +218,18 @@ export function FrontDeskPage() {
         </div>
         {can('attendance.read') && (
           <div className="stack">
+            {!!passes.data?.length && (
+              <Card title="Free day passes" icon={<Ticket />} sub="Claimed in the LYFT GO app · one visit each">
+                <div className="stack" style={{ gap: 4 }}>
+                  {passes.data.map((p) => (
+                    <div key={p.id} className="row" style={{ padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                      <span style={{ flex: 1, minWidth: 0 }}><b>{p.name ?? 'App visitor'}</b><div className="faint" style={{ fontSize: 11.5 }}>{p.code} · until {date(p.valid_until)}</div></span>
+                      {can('attendance.checkin') && <Button size="sm" icon={<DoorOpen />} loading={admitPass.isPending && admitPass.variables === p.id} onClick={() => admitPass.mutate(p.id)}>Let in</Button>}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
             <div className="grid g-2">
               <section className="card kpi hero"><div className="label">In the gym</div><div className="value">{live.data?.inside ?? '—'}</div><div className="compare">right now</div></section>
               <section className="card kpi"><div className="label">Today</div><div className="value">{live.data?.today ?? '—'}</div><div className="compare">{live.data?.denied_today ? `${live.data.denied_today} denied` : 'check-ins'}</div></section>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { one, pool, query, tx } from '../../db/pool.js';
-import { assertBranch, auth, branchScope, can } from '../../lib/auth.js';
+import { requireAllBranches, assertBranch, auth, branchScope, can } from '../../lib/auth.js';
 import { audit, notify } from '../../lib/audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { paginationSchema, paged, uuid } from '../../lib/http.js';
@@ -16,6 +16,7 @@ loyaltyRouter.get('/settings', can('members.read'), async (req, res) => {
 });
 
 loyaltyRouter.put('/settings', can('loyalty.manage'), async (req, res) => {
+  requireAllBranches(req, 'the loyalty rules');
   const next = loyaltySettingsSchema.parse(req.body);
   next.milestones.sort((a, b) => a.visits - b.visits);
   if (new Set(next.milestones.map((m) => m.visits)).size !== next.milestones.length) throw badRequest('Each visit milestone can only appear once');

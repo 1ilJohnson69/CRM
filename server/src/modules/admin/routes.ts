@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { one, pool, query, tx } from '../../db/pool.js';
-import { auth, can, hashPassword, temporaryPassword } from '../../lib/auth.js';
+import { assertCanManageStaff, auth, can, hashPassword, temporaryPassword } from '../../lib/auth.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { isoDate, paginationSchema, paged, uuid } from '../../lib/http.js';
@@ -142,6 +142,7 @@ adminRouter.put('/staff/:id', can('staff.manage'), async (req, res) => {
   const id = uuid.parse(req.params.id);
   const body = staffSchema.parse(req.body);
   if (id === auth(req).userId && !body.isActive) throw conflict('You cannot deactivate your own account');
+  if (id !== auth(req).userId) await assertCanManageStaff(req, id);
   const role = await checkRoleAssignable(req, body.roleId, body.branchIds);
   await tx(async (c) => {
     const before = await one(
@@ -175,6 +176,8 @@ adminRouter.put('/staff/:id', can('staff.manage'), async (req, res) => {
 
 adminRouter.post('/staff/:id/reset-password', can('staff.manage'), async (req, res) => {
   const id = uuid.parse(req.params.id);
+  // Never someone with more access: a branch login resetting the owner's password would take over the business.
+  await assertCanManageStaff(req, id);
   const password = temporaryPassword();
   await tx(async (c) => {
     const u = await one(`SELECT full_name, email FROM users WHERE id = $1 AND organization_id = $2 AND kind = 'staff'`, [id, auth(req).orgId], c);

@@ -39,7 +39,7 @@ export function LoginPage() {
       <Backdrop variant="login" />
       <header className="login-top">
         <LyftLockup sub="GO · Gym CRM" />
-        <span className="branches">LYFT · Madhavadhara · Pendurthi</span>
+        <span className="branches">LYFT · Marripalem · Simhachalam</span>
       </header>
       <main className="login-center">
         <form className="login-glass" onSubmit={submit}>

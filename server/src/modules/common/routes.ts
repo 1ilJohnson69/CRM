@@ -47,8 +47,10 @@ commonRouter.get('/search', requireStaff, async (req, res) => {
           `SELECT u.id, u.full_name AS title, concat_ws(' · ', r.name, u.email) AS subtitle
              FROM users u JOIN roles r ON r.id = u.role_id
             WHERE u.organization_id = $1 AND u.kind = 'staff' AND (u.full_name ILIKE $2 OR u.email ILIKE $2 OR u.phone ILIKE $2)
+              -- Same reach as the Employees list: people at one of your branches, or who work at every branch.
+              AND (r.all_branches OR EXISTS (SELECT 1 FROM staff_branches sb WHERE sb.user_id = u.id AND sb.branch_id = ANY($3)))
             LIMIT 4`,
-          [ctx.orgId, like],
+          [ctx.orgId, like, ctx.branchIds],
         )
       : [],
     has('leads.read')

@@ -8,7 +8,7 @@ import { seedOps } from './seed-ops.js';
 import { seedFitness } from './seed-fitness.js';
 import { seedBusiness } from './seed-business.js';
 import { seedAdvanced } from './seed-advanced.js';
-import { seedBiometric, seedLyft } from './seed-lyft.js';
+import { seedAppDemo, seedBiometric, seedLyft } from './seed-lyft.js';
 
 // Deterministic PRNG so every seed produces the same demo data.
 let s = 20261002;
@@ -37,6 +37,7 @@ async function main() {
     await seedAdvanced();
     await seedLyft();
     await seedBiometric();
+    await seedAppDemo();
     await clampFuture();
     console.log('Core data already present.');
     return;
@@ -52,8 +53,8 @@ async function main() {
     const branches: { id: string; name: string }[] = [];
     for (const [name, code, address] of [
       ['LYFT', 'LYF', 'Visakhapatnam, Andhra Pradesh'],
-      ['Madhavadhara', 'MDH', 'Madhavadhara, Visakhapatnam, Andhra Pradesh'],
-      ['Pendurthi', 'PDT', 'Pendurthi, Visakhapatnam, Andhra Pradesh'],
+      ['Marripalem', 'MRP', 'Marripalem, Visakhapatnam, Andhra Pradesh'],
+      ['Simhachalam', 'SMH', 'Simhachalam, Visakhapatnam, Andhra Pradesh'],
     ]) {
       const [b] = await q(
         `INSERT INTO branches (organization_id, name, code, address, phone, email) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, name`,
@@ -277,6 +278,7 @@ async function main() {
   await seedAdvanced();
   await seedLyft();
   await seedBiometric();
+  await seedAppDemo();
   await clampFuture();
 }
 

@@ -12,7 +12,7 @@ const SALARY: Record<string, [number, string, number | null]> = {
   branch_manager: [45000, 'monthly', null], front_desk: [18000, 'monthly', null], sales: [20000, 'monthly', 2],
   trainer: [26000, 'monthly', 10], nutritionist: [30000, 'monthly', null], accountant: [35000, 'monthly', null],
 };
-const RENT: Record<string, number> = { LYF: 85000, MDH: 55000, PDT: 45000 };
+const RENT: Record<string, number> = { LYF: 85000, MRP: 55000, SMH: 45000 };
 
 export async function seedBusiness() {
   const has = await one(`SELECT count(*)::int AS n FROM expenses`);

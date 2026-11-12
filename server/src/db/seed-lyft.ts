@@ -108,12 +108,12 @@ export async function seedBiometric() {
   if (!org) return;
   await tx(async (c) => {
     const q = (text: string, params: unknown[] = []) => c.query(text, params).then((r) => r.rows);
-    const branches = await q(`SELECT id, code, name FROM branches WHERE organization_id = $1 AND code IN ('MDH','PDT') ORDER BY code`, [org.id]);
+    const branches = await q(`SELECT id, code, name FROM branches WHERE organization_id = $1 AND code IN ('MRP','SMH') ORDER BY code`, [org.id]);
     for (const b of branches) {
       const [d] = await q(
         `INSERT INTO biometric_devices (organization_id, branch_id, name, connection, serial_number, punch_mode, last_seen_at, last_ip)
          VALUES ($1,$2,$3,'push',$4,'toggle', now() - interval '40 seconds', '192.168.1.201') RETURNING id, name`,
-        [org.id, b.id, `${b.name} entrance`, b.code === 'MDH' ? 'CQZ7232460321' : 'CQZ7232460877'],
+        [org.id, b.id, `${b.name} entrance`, b.code === 'MRP' ? 'CQZ7232460321' : 'CQZ7232460877'],
       );
       // Enrolment numbers: 1, 2, 3… in the order members joined, as gyms usually enrol.
       await q(
@@ -142,7 +142,7 @@ export async function seedBiometric() {
         [d.id],
       );
       // Fingers enrolled on the scanner that nobody has linked in the CRM yet.
-      for (const pin of b.code === 'MDH' ? ['612', '618'] : ['455']) {
+      for (const pin of b.code === 'MRP' ? ['612', '618'] : ['455']) {
         for (let k = 0; k < int(2, 5); k++) {
           await q(
             `INSERT INTO biometric_punches (organization_id, device_id, branch_id, user_pin, punched_at, result)
@@ -153,6 +153,66 @@ export async function seedBiometric() {
       }
       await q(`UPDATE biometric_devices SET last_punch_at = (SELECT max(punched_at) FROM biometric_punches WHERE device_id = $1) WHERE id = $1`, [d.id]);
     }
-    console.log('Fingerprint scanners at Madhavadhara and Pendurthi with punch history.');
+    console.log('Fingerprint scanners at Marripalem and Simhachalam with punch history.');
   });
+}
+
+/**
+ * The LYFT GO app's demo people, on the app's test numbers (sign-in code 123456 in development):
+ * - 70320 28429 Johnson LG-0412, a LYFT member on an Annual plan (the app's demo history is his)
+ * - 90000 00003 Asha LG-0501, joined LYFT today
+ * - 90000 00001 Priya LG-0388, a LYFT Quarterly that ended in June
+ * - 90000 00004 Ravi at Marripalem and 90000 00005 Lakshmi at Simhachalam: members of branches
+ *   without the app, who sign in as new visitors
+ * - 90000 00002 Kiran, who used the free day pass in May
+ */
+export async function seedAppDemo() {
+  const org = await one(`SELECT id FROM organizations ORDER BY created_at LIMIT 1`);
+  if (!org) return;
+  const taken = await one(`SELECT 1 FROM users WHERE organization_id = $1 AND right(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = '7032028429'`, [org.id]);
+  if (taken) return;
+  const { insertMemberRecord } = await import('./member-records.js');
+  const branch = async (code: string) => (await one(`SELECT id FROM branches WHERE organization_id = $1 AND code = $2`, [org.id, code]))?.id as string | undefined;
+  const lyft = await branch('LYF');
+  const mrp = await branch('MRP');
+  const smh = await branch('SMH');
+  if (!lyft || !mrp || !smh) return;
+  const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const year = Number(t.slice(0, 4));
+  const shift = (d: string, days: number) => new Date(Date.parse(`${d}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  const yearOn = (d: string) => shift(`${Number(d.slice(0, 4)) + 1}${d.slice(4)}`, -1);
+  const demo = { invoice: 'DEMO', receipt: 'RCT-DEMO', key: 'demo' };
+  await tx(async (c) => {
+    const people = [
+      { b: lyft, code: 'LG-0412', name: 'Johnson', phone: '+917032028429', join: `${year}-01-12`, gender: 'male' as const,
+        periods: [{ plan: 'Annual', startsOn: `${year}-01-12`, endsOn: yearOn(`${year}-01-12`), amount: 20000, method: 'upi' as const, reference: 'UPI 4417 2210 0412' }] },
+      { b: lyft, code: 'LG-0501', name: 'Asha', phone: '+919000000003', join: t, gender: 'female' as const,
+        periods: [{ plan: 'Annual', startsOn: t, endsOn: yearOn(t), amount: 20000, method: 'cash' as const }] },
+      { b: lyft, code: 'LG-0388', name: 'Priya', phone: '+919000000001', join: `${year}-03-02`, gender: 'female' as const,
+        periods: [{ plan: 'Quarterly', startsOn: `${year}-03-02`, endsOn: `${year}-06-01`, amount: 6000, method: 'card' as const }] },
+      { b: mrp, code: undefined, name: 'Ravi Teja', phone: '+919000000004', join: shift(t, -200), gender: 'male' as const,
+        periods: [{ plan: 'Monthly', startsOn: shift(t, -12), endsOn: shift(t, 18), amount: 1500, method: 'cash' as const }] },
+      { b: smh, code: undefined, name: 'Lakshmi Devi', phone: '+919000000005', join: shift(t, -400), gender: 'female' as const,
+        periods: [{ plan: 'Quarterly', startsOn: shift(t, -40), endsOn: shift(t, 50), amount: 4000, method: 'upi' as const }] },
+    ];
+    for (const p of people) {
+      await insertMemberRecord(c, org.id, { branchId: p.b, fullName: p.name, phone: p.phone, gender: p.gender, joinDate: p.join, source: 'Walk-in', memberCode: p.code }, p.periods, demo);
+    }
+    // Kiran: an app visitor whose free day pass was used in May.
+    const [g] = (await c.query(`INSERT INTO users (organization_id, kind, full_name, phone, must_change_password) VALUES ($1, 'guest', 'Kiran', '+919000000002', false) RETURNING id`, [org.id])).rows;
+    const src = (await c.query(`SELECT id FROM lead_sources WHERE organization_id = $1 AND name = 'LYFT GO app'`, [org.id])).rows[0];
+    const [lead] = (await c.query(
+      `INSERT INTO leads (organization_id, branch_id, full_name, phone, source_id, goal, stage, notes, created_at)
+       VALUES ($1, $2, 'Kiran', '+919000000002', $3, 'Get stronger', 'trial_completed', 'Signed up in the LYFT GO app.', $4::date) RETURNING id`,
+      [org.id, lyft, src?.id ?? null, `${year}-05-12`])).rows;
+    await c.query(
+      `INSERT INTO app_profiles (user_id, organization_id, consent_version, consent_offers, consented_at, about, lead_id)
+       VALUES ($1, $2, '2026-10', false, $3::date, '{"name":"Kiran","goal":"get-stronger"}', $4)`,
+      [g.id, org.id, `${year}-05-12`, lead.id]);
+    await c.query(
+      `INSERT INTO day_passes (organization_id, branch_id, code, phone, user_id, lead_id, claimed_on, valid_until, used_at)
+       VALUES ($1, $2, 'T-0518', '+919000000002', $3, $4, $5::date, $5::date + 6, ($6::date + time '07:40') AT TIME ZONE 'Asia/Kolkata')`,
+      [org.id, lyft, g.id, lead.id, `${year}-05-12`, `${year}-05-18`]);
+  });
+  console.log('LYFT GO app demo people on the test numbers.');
 }
