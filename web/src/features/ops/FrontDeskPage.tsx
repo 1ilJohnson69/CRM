@@ -72,7 +72,7 @@ function MemberVerdict({ r, onOverride, onCheckIn, busy }: { r: Result; onOverri
       </div>
       <div className="grid g-4">
         <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>MEMBERSHIP</span><b>{m.plan_name ?? 'No plan'}</b><StatusBadge status={m.status} /></div>
-        <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>EXPIRES</span><b>{m.end_date ? date(m.end_date) : '—'}</b><span className="muted" style={{ fontSize: 12 }}>{m.end_date ? daysLabel(m.days_remaining) : ''}</span></div>
+        <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>EXPIRES</span><b>{m.end_date ? date(m.end_date) : '–'}</b><span className="muted" style={{ fontSize: 12 }}>{m.end_date ? daysLabel(m.days_remaining) : ''}</span></div>
         <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>DUES</span><b style={{ color: m.outstanding > 0 ? 'var(--warning)' : undefined }}>{money(m.outstanding)}</b><span className="muted" style={{ fontSize: 12 }}>{m.outstanding > 0 ? 'collect at desk' : 'all clear'}</span></div>
         <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>LAST VISIT</span><b>{m.last_visit_at ? relative(m.last_visit_at) : 'Never'}</b><span className="muted" style={{ fontSize: 12 }}>{m.visits_30d} visits in 30 days</span></div>
       </div>
@@ -197,7 +197,7 @@ export function FrontDeskPage() {
                 <div className="stack" style={{ gap: 6 }}>{today.data.classes.map((c: any) => (
                   <Link key={c.id} to={`/classes?session=${c.id}`} className="fu-row" style={{ opacity: c.status === 'completed' || c.status === 'cancelled' ? 0.55 : 1 }}>
                     <span className="num" style={{ width: 62, fontWeight: 800 }}>{timeLabel(c.starts_at)}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}><b>{c.class_name}</b><div className="faint" style={{ fontSize: 12 }}>{c.trainer_name ?? '—'}{c.waitlisted ? ` · ${c.waitlisted} waitlisted` : ''}{c.status === 'cancelled' ? ' · cancelled' : ''}</div><div style={{ marginTop: 4 }}><CapacityBar booked={c.booked} capacity={c.capacity} /></div></div>
+                    <div style={{ flex: 1, minWidth: 0 }}><b>{c.class_name}</b><div className="faint" style={{ fontSize: 12 }}>{c.trainer_name ?? '–'}{c.waitlisted ? ` · ${c.waitlisted} waitlisted` : ''}{c.status === 'cancelled' ? ' · cancelled' : ''}</div><div style={{ marginTop: 4 }}><CapacityBar booked={c.booked} capacity={c.capacity} /></div></div>
                     <span className="faint num" style={{ fontSize: 12 }}>{c.booked}/{c.capacity}</span>
                   </Link>
                 ))}</div>
@@ -231,8 +231,8 @@ export function FrontDeskPage() {
               </Card>
             )}
             <div className="grid g-2">
-              <section className="card kpi hero"><div className="label">In the gym</div><div className="value">{live.data?.inside ?? '—'}</div><div className="compare">right now</div></section>
-              <section className="card kpi"><div className="label">Today</div><div className="value">{live.data?.today ?? '—'}</div><div className="compare">{live.data?.denied_today ? `${live.data.denied_today} denied` : 'check-ins'}</div></section>
+              <section className="card kpi hero"><div className="label">In the gym</div><div className="value">{live.data?.inside ?? '–'}</div><div className="compare">right now</div></section>
+              <section className="card kpi"><div className="label">Today</div><div className="value">{live.data?.today ?? '–'}</div><div className="compare">{live.data?.denied_today ? `${live.data.denied_today} denied` : 'check-ins'}</div></section>
             </div>
             <Card title="Recent entries" icon={<DoorOpen />}>
               {!live.data ? <Skeleton h={300} /> : !live.data.recent.length ? <Empty title="No one yet today" /> : (

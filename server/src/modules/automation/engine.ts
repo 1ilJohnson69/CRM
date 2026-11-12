@@ -225,14 +225,14 @@ export const DEFAULT_RULES: { key: string; name: string; description: string; tr
   {
     key: 'lapsed_call', name: 'Lapsed member call', description: 'The day after a membership lapses without renewal, call to win them back.',
     trigger: 'membership_expired', params: { days: [1] },
-    actions: [{ type: 'create_follow_up', purpose: 'renewal', followUpType: 'call', note: '{{plan}} ended {{expiry_date}} — not renewed' }],
+    actions: [{ type: 'create_follow_up', purpose: 'renewal', followUpType: 'call', note: '{{plan}} ended {{expiry_date}}, not renewed' }],
   },
   {
     key: 'win_back', name: 'Win back inactive members', description: 'Active members who stop coming get a reactivation call and an app nudge.',
     trigger: 'member_inactive', params: { days: 14 },
     actions: [
       { type: 'create_follow_up', purpose: 'reactivation', followUpType: 'call', note: 'No visit in {{idle_days}} days' },
-      { type: 'notify_member', title: 'We miss you, {{first_name}}', body: 'It’s been {{idle_days}} days. Book a class or drop in — your coach is ready when you are.' },
+      { type: 'notify_member', title: 'We miss you, {{first_name}}', body: 'It’s been {{idle_days}} days. Book a class or drop in. Your coach is ready when you are.' },
     ],
   },
   {
@@ -265,7 +265,7 @@ export const DEFAULT_RULES: { key: string; name: string; description: string; tr
   {
     key: 'lead_speed', name: 'Lead waiting for contact', description: 'Alert the assigned salesperson when a new lead has had no contact for a day.',
     trigger: 'lead_uncontacted', params: { hours: 24 },
-    actions: [{ type: 'notify_staff', title: '{{full_name}} hasn’t been contacted', body: 'New lead waiting over 24 hours — leads go cold fast.', priority: 'high' }],
+    actions: [{ type: 'notify_staff', title: '{{full_name}} hasn’t been contacted', body: 'New lead waiting over 24 hours. Leads go cold fast.', priority: 'high' }],
   },
   {
     key: 'event_reminder', name: 'Event reminder', description: 'Remind registered members the day before an event.',

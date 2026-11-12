@@ -202,7 +202,7 @@ campaignsRouter.put('/:id', can('marketing.manage'), async (req, res) => {
   const id = uuid.parse(req.params.id);
   const b = campaignSchema.parse(req.body);
   const c0 = await loadCampaign(req, id);
-  if (!['draft', 'scheduled'].includes(c0.status)) throw conflict('Sent campaigns can’t be edited — duplicate it instead');
+  if (!['draft', 'scheduled'].includes(c0.status)) throw conflict('Sent campaigns can’t be edited. Duplicate it instead');
   const branchIds = scopeBranches(req, b.branchIds);
   await pool.query(
     `UPDATE campaigns SET name=$2, type=$3, audience=$4, branch_ids=$5, channels=$6, subject=$7, body=$8, offer_code=$9, offer_valid_until=$10, attribution_days=$11, updated_at=now() WHERE id=$1`,

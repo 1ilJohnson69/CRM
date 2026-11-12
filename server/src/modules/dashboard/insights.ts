@@ -6,8 +6,8 @@ import { forbidden } from '../../lib/errors.js';
 
 /*
  * The detail behind each dashboard figure (opened by clicking a KPI tile).
- * Every response has the same outline — headline stats, a main trend and
- * one or two breakdowns — so the panel can draw them all the same way.
+ * Every response has the same outline (headline stats, a main trend and
+ * one or two breakdowns) so the panel can draw them all the same way.
  */
 
 export const insightsRouter = Router();

@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../../config.js';
+import { limiter } from '../../lib/limits.js';
 import { one, pool } from '../../db/pool.js';
 import {
   auth,
@@ -18,7 +18,8 @@ import { APP_BRANCH_ONLY, memberAppAllowed } from '../app/access.js';
 
 export const authRouter = Router();
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+// Only failed attempts count: staff signing in correctly never use up the allowance.
+const loginLimiter = limiter(15 * 60_000, 20, 'Too many sign-in attempts from this network. Try again in {wait}.', { skipSuccessfulRequests: true });
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(3),

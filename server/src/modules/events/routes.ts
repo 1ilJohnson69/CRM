@@ -105,7 +105,7 @@ export async function cancelRegistration(c: PoolClient, req: Request, regId: str
   if (reg.invoice_id) {
     const inv = await one(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [reg.invoice_id], c);
     if (inv && inv.amount_paid === 0 && inv.status === 'pending') await c.query(`UPDATE invoices SET status = 'void', updated_at = now() WHERE id = $1`, [inv.id]);
-    else if (inv && inv.amount_paid > 0) note = ` — ₹${Number(inv.amount_paid).toLocaleString('en-IN')} was paid; refund or adjust ${inv.invoice_number}`;
+    else if (inv && inv.amount_paid > 0) note = `. ₹${Number(inv.amount_paid).toLocaleString('en-IN')} was paid; refund or adjust ${inv.invoice_number}`;
   }
   if (reg.status === 'registered') await promoteWaitlist(c, req, reg.event_id);
   await audit(c, req, { action: 'event.cancelled_registration', entityType: 'event', entityId: reg.event_id, branchId: reg.branch_id, summary: `Registration for ${reg.title} cancelled${by === 'member' ? ' by the member' : ''}${note}` });
@@ -203,7 +203,7 @@ async function saveEvent(req: Request, id: string | null) {
       const before = await loadEvent(c, auth(req).orgId, id, true);
       if (!before || !auth(req).branchIds.includes(before.branch_id)) throw notFound('Event');
       if (['cancelled', 'completed'].includes(before.status)) throw conflict(`This event is ${before.status}`);
-      if (b.capacity != null && b.capacity < before.registered) throw conflict(`${before.registered} people are already registered — capacity can’t go below that`);
+      if (b.capacity != null && b.capacity < before.registered) throw conflict(`${before.registered} people are already registered, so capacity can’t go below that`);
     }
     const vals = [b.branchId, b.title, b.type, b.description ?? null, b.startsAt, b.endsAt, b.location ?? null, b.capacity ?? null, b.price, b.memberPrice ?? null, b.taxRate,
       b.allowGuests, b.registrationClosesAt ?? null, b.attendancePoints, b.hostId ?? null];

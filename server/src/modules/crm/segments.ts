@@ -8,7 +8,7 @@ import { paginationSchema, paged, uuid } from '../../lib/http.js';
 
 const STATUSES = ['active', 'expiring_soon', 'expired', 'frozen', 'cancelled', 'pending', 'none'] as const;
 
-// Every rule is typed and compiled to parameterised SQL — users build
+// Every rule is typed and compiled to parameterised SQL: users build
 // segments from this vocabulary, never from raw SQL.
 export const segmentRules = z
   .object({

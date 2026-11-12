@@ -37,7 +37,7 @@ function Sidebar() {
               {g.group && <div className="nav-group-label">{g.group}</div>}
               {items.map((i) =>
                 i.phase ? (
-                  <NavLink key={i.to} to={i.to} className={({ isActive }) => clsx('nav-item disabled', isActive && 'active')} title={`${i.label} — planned for phase ${i.phase}`}>
+                  <NavLink key={i.to} to={i.to} className={({ isActive }) => clsx('nav-item disabled', isActive && 'active')} title={`${i.label}: planned for phase ${i.phase}`}>
                     <i.icon /><span>{i.label}</span><em className="soon">P{i.phase}</em>
                   </NavLink>
                 ) : (

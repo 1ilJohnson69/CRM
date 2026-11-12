@@ -111,7 +111,7 @@ export function SegmentBuilder({ segment, onClose }: { segment?: any; onClose: (
     setRules(r);
   };
   return (
-    <Dialog open variant="drawer" wide onClose={onClose} title={editing ? 'Edit segment' : 'New segment'} sub="Segments are live filters — membership changes are reflected instantly."
+    <Dialog open variant="drawer" wide onClose={onClose} title={editing ? 'Edit segment' : 'New segment'} sub="Segments are live filters: membership changes are reflected instantly."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={name.trim().length < 2} loading={save.isPending} onClick={() => save.mutate()}>Save segment</Button></>}>
       <div className="form">
         {error && <Alert>{error}</Alert>}
@@ -247,9 +247,9 @@ export function SegmentDetail() {
               <tbody>{data.data.map((m: any) => (
                 <tr key={m.id} className="clickable" onClick={() => navigate(`/members/${m.id}`)}>
                   <td><Person name={m.full_name} detail={`${m.member_code} · ${m.phone ?? ''}`} /></td>
-                  <td>{m.plan_name ?? '—'}</td><td><StatusBadge status={m.status} /></td>
-                  <td>{m.end_date ? <><div>{date(m.end_date)}</div><div className="faint" style={{ fontSize: 12 }}>{daysLabel(m.days_remaining)}</div></> : '—'}</td>
-                  <td className="r amount" style={{ color: m.outstanding > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{m.outstanding > 0 ? money(m.outstanding) : '—'}</td>
+                  <td>{m.plan_name ?? '–'}</td><td><StatusBadge status={m.status} /></td>
+                  <td>{m.end_date ? <><div>{date(m.end_date)}</div><div className="faint" style={{ fontSize: 12 }}>{daysLabel(m.days_remaining)}</div></> : '–'}</td>
+                  <td className="r amount" style={{ color: m.outstanding > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{m.outstanding > 0 ? money(m.outstanding) : '–'}</td>
                   <td className="r num">{money(m.lifetime_value)}</td><td className="muted hide-sm">{m.branch_name}</td>
                 </tr>
               ))}</tbody>

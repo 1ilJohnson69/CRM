@@ -12,7 +12,7 @@ import { timeLabel, ymd } from './common';
 import { BiometricPanel } from './BiometricPanel';
 
 export const METHOD_LABEL: Record<string, string> = { front_desk: 'Front desk', qr: 'QR', member_id: 'Member ID', app: 'App', access_control: 'Gate', biometric: 'Fingerprint' };
-const hourLabel = (h: number | null) => (h === null ? '—' : `${h === 12 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`);
+const hourLabel = (h: number | null) => (h === null ? '–' : `${h === 12 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}`);
 
 export function AttendanceAnalytics({ compact }: { compact?: boolean }) {
   const [days, setDays] = useState(30);
@@ -55,10 +55,10 @@ function Live() {
   return (
     <div className="stack">
       <div className="grid g-4">
-        <section className="card kpi hero"><div className="label">In the gym now</div><div className="value">{data?.inside ?? '—'}</div><div className="compare">checked in within 2 hours</div></section>
-        <section className="card kpi"><div className="label">Check-ins today</div><div className="value">{data?.today ?? '—'}</div><div className="compare">{data ? `${data.same_time_last_week} by this time last week` : ''}</div></section>
-        <section className="card kpi"><div className="label">Unique members</div><div className="value">{data?.unique_today ?? '—'}</div><div className="compare">today</div></section>
-        <section className="card kpi"><div className="label">Denied at entry</div><div className="value" style={{ color: data?.denied_today ? 'var(--danger)' : undefined }}>{data?.denied_today ?? '—'}</div><div className="compare">today</div></section>
+        <section className="card kpi hero"><div className="label">In the gym now</div><div className="value">{data?.inside ?? '–'}</div><div className="compare">checked in within 2 hours</div></section>
+        <section className="card kpi"><div className="label">Check-ins today</div><div className="value">{data?.today ?? '–'}</div><div className="compare">{data ? `${data.same_time_last_week} by this time last week` : ''}</div></section>
+        <section className="card kpi"><div className="label">Unique members</div><div className="value">{data?.unique_today ?? '–'}</div><div className="compare">today</div></section>
+        <section className="card kpi"><div className="label">Denied at entry</div><div className="value" style={{ color: data?.denied_today ? 'var(--danger)' : undefined }}>{data?.denied_today ?? '–'}</div><div className="compare">today</div></section>
       </div>
       <Card title="Today’s check-ins" icon={<LogIn />} bodyClass="" sub="Refreshes every 15 seconds">
         <div className="table-wrap" style={{ marginTop: 6 }}>
@@ -69,10 +69,10 @@ function Live() {
                 <tr key={a.id}>
                   <td className="num" style={{ fontWeight: 700 }}>{timeLabel(a.checked_in_at)}</td>
                   <td><Link to={`/members/${a.member_id}`} style={{ fontWeight: 700 }}>{a.full_name}</Link><div className="faint" style={{ fontSize: 12 }}>{a.member_code}</div></td>
-                  <td className="muted">{a.plan_name ?? '—'}</td>
+                  <td className="muted">{a.plan_name ?? '–'}</td>
                   <td className="muted">{METHOD_LABEL[a.method]}</td>
                   <td>{a.status === 'allowed' ? <span className="badge success">Allowed</span> : a.status === 'override' ? <span className="badge warning" title={a.reason}>Override</span> : <span className="badge danger" title={a.reason}>Denied · {a.reason}</span>}</td>
-                  <td>{a.status === 'denied' ? '—' : a.checked_out_at ? <span className="muted num">{timeLabel(a.checked_out_at)}</span> : can('attendance.checkin') ? <Button size="sm" variant="ghost" icon={<LogOut />} onClick={() => out.mutate(a.id)}>Out</Button> : <span className="faint">Inside</span>}</td>
+                  <td>{a.status === 'denied' ? '–' : a.checked_out_at ? <span className="muted num">{timeLabel(a.checked_out_at)}</span> : can('attendance.checkin') ? <Button size="sm" variant="ghost" icon={<LogOut />} onClick={() => out.mutate(a.id)}>Out</Button> : <span className="faint">Inside</span>}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -85,7 +85,7 @@ function Live() {
 
 const duration = (mins: number | null) => (mins == null ? null : mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')} min`);
 
-/** Every visit with its entry and exit time — from the fingerprint scanner, the desk or the app. */
+/** Every visit with its entry and exit time, from the fingerprint scanner, the desk or the app. */
 function Log() {
   const [day, setDay] = useState(ymd(new Date()));
   const [view, setView] = useState<'all' | 'biometric' | 'inside' | 'denied'>('all');
@@ -115,9 +115,9 @@ function Log() {
                 <td className="num"><span className="row" style={{ gap: 6, fontWeight: 700 }}><LogIn size={14} style={{ color: 'var(--success)' }} />{timeLabel(a.checked_in_at)}</span></td>
                 <td className="num">{a.checked_out_at
                   ? <span className="row" style={{ gap: 6, fontWeight: 700 }}><LogOut size={14} style={{ color: 'var(--info)' }} />{timeLabel(a.checked_out_at)}</span>
-                  : a.status === 'denied' ? <span className="faint">—</span>
+                  : a.status === 'denied' ? <span className="faint">–</span>
                   : new Date(a.checked_in_at).toDateString() === new Date().toDateString() ? <span className="badge success">Inside</span> : <span className="faint">No exit punch</span>}</td>
-                <td className="num muted">{duration(a.minutes) ?? '—'}</td>
+                <td className="num muted">{duration(a.minutes) ?? '–'}</td>
                 <td className="muted">{a.method === 'biometric' ? <span className="row" style={{ gap: 6 }}><Fingerprint size={14} />{a.device ?? 'Fingerprint'}</span> : <>{METHOD_LABEL[a.method]}{a.recorded_by_name ? ` · ${a.recorded_by_name}` : ''}</>}</td>
                 <td>{a.status === 'allowed' ? <span className="badge success">Allowed</span> : <span className={`badge ${a.status === 'override' ? 'warning' : 'danger'}`}>{a.status === 'override' ? 'Override' : 'Denied'}</span>}{a.reason && <div className="faint" style={{ fontSize: 12 }}>{a.reason}</div>}</td>
                 <td className="muted hide-sm">{a.branch_name}</td>
@@ -158,9 +158,9 @@ export function StaffClock() {
             <tbody>{rows.map((r: any) => (
               <tr key={r.user_id}>
                 <td style={{ fontWeight: 700 }}>{r.full_name}</td><td className="muted">{r.role_name}</td>
-                <td className="num">{r.clock_in ? timeLabel(r.clock_in) : <span className="faint">—</span>}</td>
-                <td className="num">{r.clock_out ? timeLabel(r.clock_out) : r.clock_in ? <span className="badge success">On shift</span> : <span className="faint">—</span>}</td>
-                <td className="r num">{r.clock_in ? Number(r.hours).toFixed(1) : '—'}</td>
+                <td className="num">{r.clock_in ? timeLabel(r.clock_in) : <span className="faint">–</span>}</td>
+                <td className="num">{r.clock_out ? timeLabel(r.clock_out) : r.clock_in ? <span className="badge success">On shift</span> : <span className="faint">–</span>}</td>
+                <td className="r num">{r.clock_in ? Number(r.hours).toFixed(1) : '–'}</td>
                 {isToday && <td className="r">{(can('staff.attendance') || r.user_id === me?.id) && (
                   r.clock_in && !r.clock_out
                     ? <Button size="sm" icon={<LogOut />} onClick={() => clock.mutate({ userId: r.user_id, action: 'out' })}>Clock out</Button>
@@ -180,7 +180,7 @@ export function AttendancePage() {
   const tab = (params.get('tab') as 'live' | 'log' | 'analytics' | 'staff' | 'devices') ?? 'live';
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Attendance</h1><div className="sub">Every entry and exit — fingerprint scanner, desk, QR or app — including denied attempts.</div></div>
+      <div className="page-head"><div><h1>Attendance</h1><div className="sub">Every entry and exit from the fingerprint scanner, desk, QR or app, including denied attempts.</div></div>
         <div className="actions"><Link className="btn primary" to="/front-desk"><DoorOpen />Open front desk</Link></div></div>
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} tabs={[{ key: 'live', label: 'Today' }, { key: 'log', label: 'Entry & exit log' }, { key: 'analytics', label: 'Analytics' }, { key: 'devices', label: 'Fingerprint scanners' }, { key: 'staff', label: 'Staff' }]} />
       {tab === 'live' && <Live />}

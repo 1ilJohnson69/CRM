@@ -88,7 +88,7 @@ export async function runFitnessAutomation() {
       RETURNING id, organization_id, branch_id, member_id, trainer_id, name, ends_on)
     INSERT INTO notifications (organization_id, branch_id, recipient_id, audience, type, title, body, entity_type, entity_id)
     SELECT d.organization_id, d.branch_id, d.trainer_id, 'staff', 'workout_plan.ending', u.full_name || '’s plan ends ' || to_char(d.ends_on, 'DD Mon'),
-           d.name || ' — time to review progress and set the next block.', 'workout_plan', d.id
+           d.name || ': time to review progress and set the next block.', 'workout_plan', d.id
       FROM due d JOIN members m ON m.id = d.member_id JOIN users u ON u.id = m.user_id`);
 }
 

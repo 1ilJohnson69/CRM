@@ -12,7 +12,7 @@ interface Announcement {
 }
 
 const TEMPLATES: { label: string; urgency: 'normal' | 'urgent'; title: string; body: string }[] = [
-  { label: 'Gym closed', urgency: 'urgent', title: 'Gym closed today', body: 'The gym is closed today due to an unforeseen issue. We are sorry for the trouble — memberships will be extended by a day.' },
+  { label: 'Gym closed', urgency: 'urgent', title: 'Gym closed today', body: 'The gym is closed today due to an unforeseen issue. We are sorry for the trouble. Memberships will be extended by a day.' },
   { label: 'Power cut', urgency: 'urgent', title: 'Power outage at the gym', body: 'There is a power outage at the gym right now. Cardio machines and AC are off until power is back. We will update you here.' },
   { label: 'Timing change', urgency: 'normal', title: 'Change in gym timings', body: 'From tomorrow the gym will be open from 5:00 AM to 10:00 PM.' },
   { label: 'Holiday hours', urgency: 'normal', title: 'Holiday hours', body: 'On the holiday the gym will be open from 6:00 AM to 12:00 PM only.' },
@@ -50,7 +50,7 @@ function Composer() {
         <Field label="Type">
           <Segmented value={f.urgency} onChange={(v) => setF({ ...f, urgency: v })} options={[{ value: 'normal', label: 'Announcement' }, { value: 'urgent', label: 'Urgent alert' }]} />
         </Field>
-        {f.urgency === 'urgent' && <Alert tone="warning">Urgent alerts are shown at the top of the app with high priority. Keep them for real emergencies — closures, outages, safety.</Alert>}
+        {f.urgency === 'urgent' && <Alert tone="warning">Urgent alerts are shown at the top of the app with high priority. Keep them for real emergencies: closures, outages, safety.</Alert>}
         <Field label="Title"><input className="input" maxLength={80} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Gym closed today" /></Field>
         <Field label="Message" hint={`${f.body.length}/1000`}><textarea className="textarea" maxLength={1000} rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
         <div className="grid g-2">
@@ -99,7 +99,7 @@ function History() {
               </div>
               <div className="muted" style={{ marginTop: 6, fontSize: 13.5, whiteSpace: 'pre-wrap' }}>{a.body}</div>
               <div className="faint" style={{ marginTop: 8, fontSize: 12 }}>
-                {dateTime(a.created_at)} · {a.sent_by_name ?? '—'} · {number(a.recipients)} members{a.branch_name ? ` at ${a.branch_name}` : ''} · {number(a.read_count)} read
+                {dateTime(a.created_at)} · {a.sent_by_name ?? '–'} · {number(a.recipients)} members{a.branch_name ? ` at ${a.branch_name}` : ''} · {number(a.read_count)} read
               </div>
             </div>
           ))}

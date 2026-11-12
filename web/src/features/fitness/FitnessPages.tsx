@@ -29,7 +29,7 @@ function Overview({ kind }: { kind: 'workout' | 'nutrition' | 'assessment' }) {
       </div>
       <div className="grid g-2">
         {kind !== 'assessment' ? (
-          <Card title="Active members without a workout plan" icon={<Users />} sub="Most frequent visitors first — they’ll benefit most">
+          <Card title="Active members without a workout plan" icon={<Users />} sub="Most frequent visitors first: they’ll benefit most">
             {!data.needsPlan.length ? <Empty title="Everyone has a plan" /> : (
               <div className="stack" style={{ gap: 6 }}>{data.needsPlan.map((m: any) => (
                 <div key={m.id} className="fu-row">
@@ -92,9 +92,9 @@ function MemberPlans({ kind }: { kind: 'workout' | 'nutrition' }) {
                     <td className="muted">{p.last_logged_on ? relative(p.last_logged_on) : <span style={{ color: 'var(--warning)' }}>Never</span>}</td>
                   </>
                 ) : (
-                  <><td className="num">{p.calorie_target ?? '—'}</td><td className="num">{p.protein_g ? `${p.protein_g} g` : '—'}</td><td className="muted">{DIET_LABEL[p.diet_type] ?? '—'}</td></>
+                  <><td className="num">{p.calorie_target ?? '–'}</td><td className="num">{p.protein_g ? `${p.protein_g} g` : '–'}</td><td className="muted">{DIET_LABEL[p.diet_type] ?? '–'}</td></>
                 )}
-                <td className="muted">{p.staff_name ?? '—'}</td>
+                <td className="muted">{p.staff_name ?? '–'}</td>
                 <td className="muted">{date(p.starts_on)}</td>
                 <td><span className={`badge ${PLAN_STATUS_TONE[p.status]}`}>{p.status}</span></td>
               </tr>
@@ -126,7 +126,7 @@ function Templates({ kind }: { kind: 'workout' | 'nutrition' }) {
         <section key={t.id} className="card card-pad stack" style={{ gap: 8 }}>
           <div className="row between"><b style={{ fontSize: 15 }}>{t.name}</b><Link to={`/${kind === 'workout' ? 'workouts' : 'nutrition'}/plans/${t.id}`} className="btn ghost sm" aria-label="Open"><Pencil /></Link></div>
           <div className="muted" style={{ fontSize: 13 }}>
-            {kind === 'workout' ? `${t.goal ?? '—'} · ${LEVEL_LABEL[t.level] ?? '—'} · ${t.day_count} days/week · ${t.duration_weeks ?? '—'} weeks` : `${t.goal ?? '—'} · ${t.calorie_target ?? '—'} kcal · P ${t.protein_g ?? '—'} / C ${t.carbs_g ?? '—'} / F ${t.fat_g ?? '—'} g`}
+            {kind === 'workout' ? `${t.goal ?? '–'} · ${LEVEL_LABEL[t.level] ?? '–'} · ${t.day_count} days/week · ${t.duration_weeks ?? '–'} weeks` : `${t.goal ?? '–'} · ${t.calorie_target ?? '–'} kcal · P ${t.protein_g ?? '–'} / C ${t.carbs_g ?? '–'} / F ${t.fat_g ?? '–'} g`}
           </div>
           <div className="row between"><span className="faint" style={{ fontSize: 12 }}>{t.active_assignments} members on it</span>{manage && <Button size="sm" variant="primary" onClick={() => setAssign(t.id)}>Assign</Button>}</div>
         </section>
@@ -267,13 +267,13 @@ export function AssessmentsPage() {
                 <tr key={a.id} className="clickable" onClick={() => navigate(`/members/${a.member_id}?tab=fitness`)}>
                   <td className="muted">{date(a.assessed_on)}</td>
                   <td><Person name={a.member_name} detail={a.member_code} size="sm" /></td>
-                  <td className="r num">{a.weight_kg ? `${a.weight_kg} kg` : '—'}</td>
+                  <td className="r num">{a.weight_kg ? `${a.weight_kg} kg` : '–'}</td>
                   <td className="r num">{delta(a.weight_kg, a.prev_weight_kg, ' kg')}</td>
-                  <td className="r num">{a.body_fat_pct ? `${a.body_fat_pct}%` : '—'}</td>
+                  <td className="r num">{a.body_fat_pct ? `${a.body_fat_pct}%` : '–'}</td>
                   <td className="r num">{delta(a.body_fat_pct, a.prev_body_fat_pct, '%')}</td>
-                  <td className="r num">{a.bmi ?? '—'}</td>
-                  <td className="r num">{a.waist_cm ? `${a.waist_cm} cm` : '—'}</td>
-                  <td className="muted hide-sm">{a.assessed_by_name ?? '—'}</td>
+                  <td className="r num">{a.bmi ?? '–'}</td>
+                  <td className="r num">{a.waist_cm ? `${a.waist_cm} cm` : '–'}</td>
+                  <td className="muted hide-sm">{a.assessed_by_name ?? '–'}</td>
                 </tr>
               ))}</tbody>
             </table>

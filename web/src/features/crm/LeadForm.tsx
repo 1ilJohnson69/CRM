@@ -82,7 +82,7 @@ export function LeadFormDialog({ lead, onClose, onCreated }: { lead?: any; onClo
           <Field label="Email" error={errors.email}><input className="input" type="email" value={f.email} onChange={set('email')} /></Field>
           <Field label="Source">
             <select className="select" value={f.sourceId} onChange={set('sourceId')}>
-              <option value="">—</option>{sources?.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="">–</option>{sources?.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </Field>
           <Field label="Branch">
@@ -99,7 +99,7 @@ export function LeadFormDialog({ lead, onClose, onCreated }: { lead?: any; onClo
               {['Gym membership', 'Personal training', 'Group classes', 'Nutrition', 'Corporate plan'].map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
-          <Field label="Goal"><select className="select" value={f.goal} onChange={set('goal')}><option value="">—</option>{GOALS.map((g) => <option key={g}>{g}</option>)}</select></Field>
+          <Field label="Goal"><select className="select" value={f.goal} onChange={set('goal')}><option value="">–</option>{GOALS.map((g) => <option key={g}>{g}</option>)}</select></Field>
           <Field label="Budget"><div className="input-prefix"><span>₹</span><input className="input num" type="number" value={f.budget} onChange={set('budget')} /></div></Field>
           <Field label="Assigned to" className="full">
             <select className="select" value={f.assignedTo} onChange={set('assignedTo')}>

@@ -198,7 +198,7 @@ export async function seedFitness() {
       await q(
         `INSERT INTO member_fitness_profiles (member_id, primary_goal, target_weight_kg, experience_level, training_days_per_week, injuries, dietary_preference, assigned_trainer_id, assigned_nutritionist_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [m.id, goal, null, pick(['beginner', 'beginner', 'intermediate', 'advanced']), pick([3, 4, 4, 5]), rand() < 0.15 ? pick(['Lower back stiffness', 'Old ACL repair (left knee)', 'Shoulder impingement — avoid behind-neck press']) : null,
+        [m.id, goal, null, pick(['beginner', 'beginner', 'intermediate', 'advanced']), pick([3, 4, 4, 5]), rand() < 0.15 ? pick(['Lower back stiffness', 'Old ACL repair (left knee)', 'Shoulder impingement: avoid behind-neck press']) : null,
           veg ? 'vegetarian' : pick(['eggetarian', 'non_vegetarian']), trainer, m.plan_name === 'Annual Elite' || rand() < 0.15 ? nutritionist?.id ?? null : null],
       );
 

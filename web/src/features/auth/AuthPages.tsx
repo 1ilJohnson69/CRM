@@ -45,7 +45,7 @@ export function LoginPage() {
         <form className="login-glass" onSubmit={submit}>
           <span className="lyft-tile"><LyftMark size={30} /></span>
           <h1>Welcome back</h1>
-          <p className="lede">Sign in to run your branches — members, payments and the front desk.</p>
+          <p className="lede">Sign in to run your branches: members, payments and the front desk.</p>
           {error && <Alert>{error}</Alert>}
           <Field label="Email or phone"><input className="input" autoFocus autoComplete="username" placeholder="you@lyftgo.in" value={identifier} onChange={(e) => setIdentifier(e.target.value)} /></Field>
           <Field label="Password"><input className="input" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
@@ -108,7 +108,7 @@ export function PlannedPage() {
     <div className="page">
       <Card>
         <Empty icon={<Construction size={20} />} title={`${item?.label ?? 'This module'} is planned`}>
-          It ships in {item?.phase ? PHASE_LABEL[item.phase] : 'a later phase'} and will plug into the same members, branches and billing records you're using now — no data migration needed.
+          It ships in {item?.phase ? PHASE_LABEL[item.phase] : 'a later phase'} and will plug into the same members, branches and billing records you're using now, with no data migration needed.
         </Empty>
       </Card>
     </div>

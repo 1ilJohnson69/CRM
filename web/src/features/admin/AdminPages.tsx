@@ -351,7 +351,7 @@ export function AuditPage() {
                     <td>{a.actor ?? 'System'}</td>
                     <td><code className="faint" style={{ fontSize: 12 }}>{a.action}</code></td>
                     <td>{a.summary}{(a.before || a.after) && <span className="faint" style={{ fontSize: 12 }}> · {open === a.id ? 'hide' : 'details'}</span>}</td>
-                    <td className="muted hide-sm">{a.branch_name ?? '—'}</td>
+                    <td className="muted hide-sm">{a.branch_name ?? '–'}</td>
                   </tr>
                   {open === a.id && (a.before || a.after) && (
                     <tr><td colSpan={5} style={{ background: 'var(--surface-2)' }}><AuditDiff before={a.before} after={a.after} /></td></tr>
@@ -372,7 +372,7 @@ function AuditDiff({ before, after }: { before: any; after: any }) {
   const flat = (o: any) => (o && typeof o === 'object' && !Array.isArray(o) ? o : o == null ? {} : { value: o });
   const b = flat(before), a = flat(after);
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
-  const show = (v: any) => (v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  const show = (v: any) => (v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v));
   return (
     <table className="diff"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
       <tbody>{keys.map((k) => {

@@ -176,7 +176,7 @@ export async function seedOps() {
     const visits: unknown[][] = [];
     const desk = await q(`SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id WHERE u.organization_id = $1 AND r.key = 'front_desk'`, [org.id]);
     for (const cov of coverage) {
-      // Some members drift away — they feed the "inactive" metrics.
+      // Some members drift away: they feed the "inactive" metrics.
       const weekly = (habit[cov.member_id] ??= weighted([[0.3, 2], [1.5, 3], [3, 5], [4.5, 3], [6, 1]] as const));
       const dropOff = rand() < 0.12 ? addToDate(now, 'day', -Math.floor(15 + rand() * 30)) : null;
       for (let d = 90; d >= 0; d--) {

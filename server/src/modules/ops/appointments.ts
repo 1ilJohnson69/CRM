@@ -269,7 +269,7 @@ appointmentsRouter.post('/:id/cancel', can('appointments.manage'), async (req, r
     const a = await loadAppt(c, req, id);
     if (a.status !== 'scheduled') throw conflict('This appointment is already closed');
     await c.query(`UPDATE appointments SET status = 'cancelled', cancel_reason = $2, updated_at = now() WHERE id = $1`, [id, reason]);
-    await audit(c, req, { action: 'appointment.cancelled', entityType: 'appointment', entityId: id, branchId: a.branch_id, summary: `${TYPE_LABEL[a.type]} on ${fmt(a.starts_at)} cancelled — ${reason}` });
+    await audit(c, req, { action: 'appointment.cancelled', entityType: 'appointment', entityId: id, branchId: a.branch_id, summary: `${TYPE_LABEL[a.type]} on ${fmt(a.starts_at)} cancelled: ${reason}` });
   });
   res.status(204).end();
 });
@@ -384,7 +384,7 @@ ptRouter.post('/member-packages/:id/cancel', can('pt.manage'), async (req, res) 
     await c.query(`UPDATE member_pt_packages SET status = 'cancelled', cancel_reason = $2 WHERE id = $1`, [id, reason]);
     await c.query(`UPDATE appointments SET status = 'cancelled', cancel_reason = 'Package cancelled' WHERE member_pt_package_id = $1 AND status = 'scheduled'`, [id]);
     await c.query(`UPDATE invoices SET status = 'void' WHERE status = 'pending' AND amount_paid = 0 AND id IN (SELECT invoice_id FROM invoice_items WHERE member_pt_package_id = $1)`, [id]);
-    await audit(c, req, { action: 'pt.package_cancelled', entityType: 'member_pt_package', entityId: id, branchId: p.branch_id, summary: `PT package cancelled — ${reason}` });
+    await audit(c, req, { action: 'pt.package_cancelled', entityType: 'member_pt_package', entityId: id, branchId: p.branch_id, summary: `PT package cancelled: ${reason}` });
   });
   res.status(204).end();
 });

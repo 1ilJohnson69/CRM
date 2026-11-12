@@ -1,4 +1,4 @@
-# LYFT GO — Gym CRM
+# LYFT GO Gym CRM
 
 The admin operating system for a gym. The CRM and the Member App share **one
 backend, one database and one identity per person**. Staff record payments
@@ -15,7 +15,7 @@ member's app) updates in the same database transaction.
      web/ (Admin CRM)      /api/me (Member App)
 ```
 
-## Status: Phases 1–6 (Core, CRM, Gym operations, Fitness, Business, Advanced) — complete
+## Status: Phases 1–6 (Core, CRM, Gym operations, Fitness, Business, Advanced): complete
 
 | Module | Backend | CRM UI |
 |---|---|---|
@@ -31,10 +31,10 @@ member's app) updates in the same database transaction.
 | Audit log (before/after on payments and membership changes) | ✅ | ✅ |
 | Notification centre + renewal reminder job | ✅ | ✅ |
 | Global search (name, phone, email, member ID, invoice no., UPI/bank ref) | ✅ | ✅ |
-| Member App API (`/api/me`) with backend-decided feature access | ✅ | — (app is a separate client) |
-| Access-control check (`/api/access/check`) | ✅ | — |
+| Member App API (`/api/me`) with backend-decided feature access | ✅ | n/a (app is a separate client) |
+| Access-control check (`/api/access/check`) | ✅ | n/a |
 
-### Phase 2 — CRM
+### Phase 2: CRM
 
 | Module | What it does |
 |---|---|
@@ -47,7 +47,7 @@ member's app) updates in the same database transaction.
 | Segments | Typed rule builder (status, plan, expiry window, lapsed window, lifetime value, dues, PT, classes, referrals, no-contact days, gender, source, age, birthdays) with live counts, CSV export and "Open in Members" |
 | Dashboard | New-leads KPI with 90-day conversion, sales pipeline with funnel and top sources, "My follow-ups" |
 
-### Phase 3 — Gym operations
+### Phase 3: Gym operations
 
 | Module | What it does |
 |---|---|
@@ -61,7 +61,7 @@ member's app) updates in the same database transaction.
 | Automation | Sessions generated daily; finished classes closed; members with no visit in 14 days get a win-back follow-up; members are reminded 24h before classes and appointments |
 | Segments | New rules: no visit in N days, visits in the last 30 days |
 
-### Phase 4 — Fitness
+### Phase 4: Fitness
 
 | Module | What it does |
 |---|---|
@@ -75,7 +75,7 @@ member's app) updates in the same database transaction.
 | Member profile | Fitness, Workout and Nutrition tabs (`?tab=` deep links). A fitness profile records goal, level, diet, injuries and the assigned trainer and nutritionist |
 | Automation | The trainer is notified 3 days before a member's plan ends, once per plan. Members are notified when their plan is assigned or updated. Members with no assessment within the gym's re-test interval (`assessment_interval_days`, default 60) appear in the "due" list |
 
-### Phase 5 — Business
+### Phase 5: Business
 
 | Module | What it does |
 |---|---|
@@ -86,15 +86,15 @@ member's app) updates in the same database transaction.
 | Employees | Profile page per employee: role, branches, HR details, monthly performance computed from what they already do (collections, new sales, renewals, shop sales, leads won, follow-ups, PT sessions, classes, attendees, assessments, shifts and hours) with 6-month trends; team performance table. Salary details and payouts need `staff.salary`; a payout is a Salaries expense tied to the employee and month (one per month) |
 | Loyalty | Configurable rules: points per ₹100 paid, renewal bonus, referral rewards, visit milestones, events and challenges (manual awards), point value, minimum and max-% redemption. Points are an append-only ledger, idempotent per source, reversed when a payment is voided or refunded |
 | Referrals | Member A refers B (CRM, lead form or member app) → B becomes a lead in the pipeline → B converts → verified on B's first fully paid membership → reward points to A and a welcome bonus to B (automatic or manual). Each member has a referral code; top referrers and conversion are tracked |
-| Member app | `/me/loyalty` (balance, value, next milestone, rules, history), `/me/referrals` (code, friends' progress — no contact details), refer a friend |
+| Member app | `/me/loyalty` (balance, value, next milestone, rules, history), `/me/referrals` (code, friends' progress, no contact details), refer a friend |
 
-### Phase 6 — Advanced
+### Phase 6: Advanced
 
 | Module | What it does |
 |---|---|
 | Events | Workshops, competitions, seminars, fitness challenges and special events per branch. Draft → publish (optionally announced in the member app) → registration with capacity and an automatic waitlist (promoted when someone cancels) → attendance → close. Paid events raise an `event` invoice (GST-inclusive price, optional member price) so revenue, receipts and outstanding balances follow normal billing; guests are billed as walk-in customers. Attendance awards loyalty points; cancelling an event notifies registrants, voids unpaid invoices and lists paid ones to refund. Members browse, register and cancel in the app |
 | Marketing | Campaigns (membership promotion, renewal, referral, festival offer, birthday, reactivation, lead nurture) to a ready-made audience (expiring, expired, inactive, high-value, new, PT, class…), any saved segment, or leads by stage, per branch, on WhatsApp / SMS / email / app push. Live reach preview per channel, placeholders and offer codes, send now / schedule / stop. Results are measured, not assumed: a recipient converts when they pay (members) or join (leads) within the attribution window; influenced revenue and per-recipient outcomes are shown |
-| Communication integrations | One outbox for staff, campaign and automation messages. App push is delivered in-app instantly; WhatsApp/SMS/email go through an HTTPS gateway per channel configured only in the server environment (`MESSAGING_<CHANNEL>_URL/_TOKEN/_PROVIDER`) with retries, or — with no gateway — wait in a manual queue where staff open the pre-filled WhatsApp/SMS/email and tick it off. Promotional messages respect each member's or lead's opt-out (CRM toggle and app preference) and the organisation's quiet hours |
+| Communication integrations | One outbox for staff, campaign and automation messages. App push is delivered in-app instantly; WhatsApp/SMS/email go through an HTTPS gateway per channel configured only in the server environment (`MESSAGING_<CHANNEL>_URL/_TOKEN/_PROVIDER`) with retries, or, with no gateway, wait in a manual queue where staff open the pre-filled WhatsApp/SMS/email and tick it off. Promotional messages respect each member's or lead's opt-out (CRM toggle and app preference) and the organisation's quiet hours |
 | Automation engine | Configurable rules: trigger (membership expiring / expired, member inactive, birthday, payment overdue, new member, lead not contacted, event upcoming) + parameters → actions (app notification, templated message, follow-up for the assigned staff, staff alert, loyalty points). Runs hourly; an occurrence key makes every firing idempotent. Built-in rules replace the earlier hard-coded jobs (renewal reminders, renewal and lapsed calls, win-back, overdue chase, welcome, first-week check-in, lead speed-to-contact, birthday, event reminder); each can be edited, switched off, previewed, run now, and has a per-firing history. Custom rules can be added |
 | Reports | Revenue (trend, by service, method, employee, branch, refunds), Membership (active, new, renewals, lapsed, frozen, cancelled, renewal rate, plan mix), Sales (funnel, sources with conversion and revenue, salespeople, follow-up timeliness), Attendance (trend, peak-hour heatmap, class fill and show-up rates, visit frequency, inactive members), Financial (net revenue, expenses, profit, outstanding by age, refunds). Any range up to two years, buckets by day/week/month, previous-period comparison, CSV export for every table (formula-injection safe) |
 | Multi-branch | Every report, campaign, event and automation is branch-scoped by the same rules as the rest of the CRM; revenue by branch compares locations side by side |

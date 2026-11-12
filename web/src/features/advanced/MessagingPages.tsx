@@ -86,25 +86,25 @@ export function IntegrationsPage() {
   const saveQuiet = useMutation({ mutationFn: () => api.put('/messaging/settings', { ...data.settings, ...quiet }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); setQuiet(null); toast('success', 'Quiet hours saved'); } });
   const sendTest = useMutation({
     mutationFn: () => api.post<any>('/messaging/test', { channel: test!.channel, memberId: member!.id }),
-    onSuccess: (r) => { toast(r.status === 'failed' ? 'error' : 'success', r.status === 'queued' ? 'Queued — waiting in the outbox for manual sending' : r.status === 'failed' ? `Failed: ${r.error}` : `Test ${r.status}`); setTest(null); qc.invalidateQueries({ queryKey: ['integrations'] }); },
+    onSuccess: (r) => { toast(r.status === 'failed' ? 'error' : 'success', r.status === 'queued' ? 'Queued: waiting in the outbox for manual sending' : r.status === 'failed' ? `Failed: ${r.error}` : `Test ${r.status}`); setTest(null); qc.invalidateQueries({ queryKey: ['integrations'] }); },
     onError: (e) => toast('error', errMsg(e)),
   });
   if (!data) return <div className="page"><Skeleton h={400} /></div>;
   const q = quiet ?? data.settings;
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Integrations</h1><div className="sub">Messaging channels. Every message — from staff, campaigns or automations — goes through the same outbox.</div></div></div>
+      <div className="page-head"><div><h1>Integrations</h1><div className="sub">Messaging channels. Every message, from staff, campaigns or automations, goes through the same outbox.</div></div></div>
       <div className="grid g-4">{data.channels.map((c: any) => (
         <section key={c.channel} className="card card-pad stack" style={{ gap: 10 }}>
           <div className="row between"><b className="row" style={{ gap: 8 }}>{CH[c.channel].icon}{CH[c.channel].label}</b>
             <span className={`badge ${c.connected ? 'success' : 'warning'}`}>{c.mode === 'in_app' ? 'Built in' : c.connected ? 'Connected' : 'Manual'}</span></div>
-          <div className="muted" style={{ fontSize: 13 }}>{c.mode === 'in_app' ? 'Delivered instantly to the LYFT GO app.' : c.connected ? `Sending through ${c.provider}.` : 'No gateway yet — messages wait in the outbox and staff send them from their phone.'}</div>
+          <div className="muted" style={{ fontSize: 13 }}>{c.mode === 'in_app' ? 'Delivered instantly to the LYFT GO app.' : c.connected ? `Sending through ${c.provider}.` : 'No gateway yet: messages wait in the outbox and staff send them from their phone.'}</div>
           <div className="row wrap faint" style={{ fontSize: 12.5, gap: 12 }}><span><b style={{ color: 'var(--text)' }}>{c.sent_7d}</b> sent · 7d</span><span><b style={{ color: c.queued ? 'var(--warning)' : 'var(--text)' }}>{c.queued}</b> waiting</span>{c.failed_7d > 0 && <span style={{ color: 'var(--danger)' }}>{c.failed_7d} failed</span>}</div>
           {can('automations.manage') && <Button size="sm" icon={<PlugZap />} onClick={() => setTest({ channel: c.channel })}>Send a test</Button>}
         </section>
       ))}</div>
       <div className="grid g-2">
-        <Card title="Connect a gateway" icon={<PlugZap />} sub="Credentials live in the server environment — they’re never shown in the browser.">
+        <Card title="Connect a gateway" icon={<PlugZap />} sub="Credentials live in the server environment and are never shown in the browser.">
           <div className="stack" style={{ gap: 8, fontSize: 13.5 }}>
             <p className="muted">Any WhatsApp Business, SMS or email provider can be connected through an HTTPS endpoint (directly, or via a small adapter). Set these on the API server and restart it:</p>
             <pre className="code-block">{`MESSAGING_WHATSAPP_URL=https://…\nMESSAGING_WHATSAPP_TOKEN=…\nMESSAGING_WHATSAPP_PROVIDER=Your provider\n# likewise MESSAGING_SMS_* and MESSAGING_EMAIL_*`}</pre>
@@ -169,7 +169,7 @@ function RuleEditor({ rule, meta, onClose }: { rule?: any; meta: any; onClose: (
   };
   const leadRule = trig?.subject === 'lead';
   return (
-    <Dialog open variant="drawer" wide onClose={onClose} title={rule ? `Edit ${rule.name}` : 'New automation'} sub="Runs hourly. Each person is acted on once per occurrence — re-running never doubles up."
+    <Dialog open variant="drawer" wide onClose={onClose} title={rule ? `Edit ${rule.name}` : 'New automation'} sub="Runs hourly. Each person is acted on once per occurrence, so re-running never doubles up."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={save.isPending} onClick={() => { setError(''); save.mutate(); }}>Save</Button></>}>
       <div className="form">
         {error && <Alert>{error}</Alert>}
@@ -206,7 +206,7 @@ function RuleEditor({ rule, meta, onClose }: { rule?: any; meta: any; onClose: (
         ))}</div>
         {f.actions.length < 5 && <div className="chips">{Object.keys(blank).filter((k) => !leadRule || !['notify_member', 'award_points'].includes(k)).map((k) => <button type="button" key={k} className="chip" onClick={() => setF({ ...f, actions: [...f.actions, blank[k]] })}><Plus size={12} />{ACTION_LABEL[k]}</button>)}</div>}
         <div className="faint" style={{ fontSize: 12.5 }}>Placeholders: {'{{first_name}} {{plan}} {{expiry_date}} {{days_left}} {{amount_due}} {{idle_days}} {{event_title}} {{gym}} {{branch}}'}</div>
-        <label className="check"><input type="checkbox" checked={f.promotional} onChange={(e) => setF({ ...f, promotional: e.target.checked })} />Promotional — skip members who opted out and respect quiet hours</label>
+        <label className="check"><input type="checkbox" checked={f.promotional} onChange={(e) => setF({ ...f, promotional: e.target.checked })} />Promotional: skip members who opted out and respect quiet hours</label>
         <label className="check"><input type="checkbox" checked={f.enabled} onChange={(e) => setF({ ...f, enabled: e.target.checked })} />On</label>
       </div>
     </Dialog>
@@ -222,7 +222,7 @@ function RunsDialog({ rule, onClose }: { rule: any; onClose: () => void }) {
         <div className="table-wrap"><table className="tbl"><tbody>{data.data.map((r) => (
           <tr key={r.id}>
             <td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(r.created_at)}</td>
-            <td>{r.member_id ? <Link to={`/members/${r.member_id}`}><Person name={r.name} detail={r.member_code} size="sm" /></Link> : <Person name={r.name ?? '—'} detail="Lead" size="sm" />}</td>
+            <td>{r.member_id ? <Link to={`/members/${r.member_id}`}><Person name={r.name} detail={r.member_code} size="sm" /></Link> : <Person name={r.name ?? '–'} detail="Lead" size="sm" />}</td>
             <td className="muted" style={{ fontSize: 12.5 }}>{(r.results ?? []).map((x: any, i: number) => <div key={i}>{ACTION_LABEL[x.type]}: {x.skipped ? <span style={{ color: 'var(--warning)' }}>skipped · {x.skipped}</span> : x.reason ? <span style={{ color: 'var(--warning)' }}>{x.reason}</span> : x.status ?? (x.points != null ? `+${x.points}` : 'done')}</div>)}</td>
           </tr>
         ))}</tbody></table></div>
@@ -246,7 +246,7 @@ export function AutomationsPage() {
   });
   const run = useMutation({
     mutationFn: async (r: any) => { const p = await api.post<any>(`/automations/${r.id}/preview`); if (!p.pending) return { ...p, fired: 0, skipped: true }; return api.post<any>(`/automations/${r.id}/run`); },
-    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['automations'] }); toast('success', r.skipped ? `Nothing new — ${r.matched} match, all already handled` : `Fired for ${r.fired} of ${r.matched}`); },
+    onSuccess: (r: any) => { qc.invalidateQueries({ queryKey: ['automations'] }); toast('success', r.skipped ? `Nothing new: ${r.matched} match, all already handled` : `Fired for ${r.fired} of ${r.matched}`); },
     onError: (e) => toast('error', errMsg(e)),
   });
   const del = useMutation({ mutationFn: (id: string) => api.delete(`/automations/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ['automations'] }) });

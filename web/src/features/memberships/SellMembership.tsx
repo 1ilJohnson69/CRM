@@ -115,7 +115,7 @@ export function SellMembershipDialog({ memberId, memberName, planId: initialPlan
               <div className="line total"><span>Total{changing ? ' (before credit)' : ''}</span><span>{money(total, true)}</span></div>
             </div>
             {changing ? (
-              <Alert tone="info">Record the payment after saving — the invoice total will include the pro-rated credit.</Alert>
+              <Alert tone="info">Record the payment after saving. The invoice total will include the pro-rated credit.</Alert>
             ) : can('payments.create') && (
               <>
                 <label className="check"><input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)} />Collect payment now</label>

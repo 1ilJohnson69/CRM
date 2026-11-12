@@ -41,7 +41,7 @@ export function AwardPointsDialog({ member, onClose }: { member?: MemberPick | n
           <Field label="Points"><input className="input num" type="number" min={1} value={points} onChange={(e) => setPoints(e.target.value === '' ? '' : Math.abs(Number(e.target.value)))} /></Field>
           {reason === 'manual' && <Field label="Direction"><select className="select" value={deduct ? 'd' : 'a'} onChange={(e) => setDeduct(e.target.value === 'd')}><option value="a">Add</option><option value="d">Deduct</option></select></Field>}
         </div>
-        <Field label="Description" hint="Shown to the member in their app"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="LYFT GO Anniversary 5K — finisher" /></Field>
+        <Field label="Description" hint="Shown to the member in their app"><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="LYFT GO Anniversary 5K finisher" /></Field>
       </div>
     </Dialog>
   );
@@ -135,7 +135,7 @@ function LoyaltyOverview() {
   const maxReason = Math.max(1, ...data.byReason.map((r: any) => r.points));
   return (
     <div className="stack">
-      {!s.enabled && <Alert tone="warning">The loyalty programme is switched off — members don’t earn or redeem points.</Alert>}
+      {!s.enabled && <Alert tone="warning">The loyalty programme is switched off: members don’t earn or redeem points.</Alert>}
       <div className="grid g-4">
         <section className="card kpi hero"><div className="label"><Coins />Points outstanding</div><div className="value">{number(data.outstanding)}</div><div className="compare">worth {money(data.liability)} in discounts</div></section>
         <section className="card kpi"><div className="label"><Users />Members with points</div><div className="value">{number(data.members_with_points)}</div><div className="compare">in scope</div></section>
@@ -196,7 +196,7 @@ export function LoyaltyPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Loyalty</h1><div className="sub">Members earn points on payments, renewals, referrals, visit milestones, events and challenges — and redeem them at the POS.</div></div>
+        <div><h1>Loyalty</h1><div className="sub">Members earn points on payments, renewals, referrals, visit milestones, events and challenges, and redeem them at the POS.</div></div>
       </div>
       <LoyaltyOverview />
     </div>
@@ -243,9 +243,9 @@ export function ReferralsPage() {
         <div className="actions">{can('referrals.manage') && can('leads.write') && <Button variant="primary" icon={<UserPlus />} onClick={() => setAdding(true)}>Record referral</Button>}</div>
       </div>
       <div className="grid g-4">
-        <section className="card kpi hero"><div className="label"><HandHeart />Referrals</div><div className="value">{sum?.total ?? '—'}</div><div className="compare">{sum?.last_90 ?? 0} in the last 90 days</div></section>
-        <section className="card kpi"><div className="label"><Users />Joined</div><div className="value">{sum ? sum.joined + sum.verified + sum.rewarded : '—'}</div><div className="compare">{conv}% of recent referrals converted</div></section>
-        <section className="card kpi"><div className="label"><Check />Awaiting action</div><div className="value" style={{ color: sum?.verified || sum?.joined ? 'var(--warning)' : undefined }}>{sum ? sum.joined + sum.verified : '—'}</div><div className="compare">{sum?.joined ?? 0} unpaid · {sum?.verified ?? 0} to reward</div></section>
+        <section className="card kpi hero"><div className="label"><HandHeart />Referrals</div><div className="value">{sum?.total ?? '–'}</div><div className="compare">{sum?.last_90 ?? 0} in the last 90 days</div></section>
+        <section className="card kpi"><div className="label"><Users />Joined</div><div className="value">{sum ? sum.joined + sum.verified + sum.rewarded : '–'}</div><div className="compare">{conv}% of recent referrals converted</div></section>
+        <section className="card kpi"><div className="label"><Check />Awaiting action</div><div className="value" style={{ color: sum?.verified || sum?.joined ? 'var(--warning)' : undefined }}>{sum ? sum.joined + sum.verified : '–'}</div><div className="compare">{sum?.joined ?? 0} unpaid · {sum?.verified ?? 0} to reward</div></section>
         <section className="card kpi"><div className="label"><Gift />Points issued</div><div className="value">{number(sum?.points_issued ?? 0)}</div><div className="compare">to referrers and friends</div></section>
       </div>
       <div className="grid g-dash-1">
@@ -331,7 +331,7 @@ export function LoyaltyTab({ m }: { m: any }) {
         </Card>
         <Card title="Friends referred" icon={<HandHeart />}
           actions={can('referrals.manage') && can('leads.write') && <Button size="sm" icon={<UserPlus />} onClick={() => setRefer(true)}>Add</Button>}>
-          {!data.referrals.length ? <Empty title="No referrals yet">Share code <b>{data.referralCode}</b> — they can also refer friends from the app.</Empty> : (
+          {!data.referrals.length ? <Empty title="No referrals yet">Share code <b>{data.referralCode}</b>. They can also refer friends from the app.</Empty> : (
             <div className="stack" style={{ gap: 8 }}>{data.referrals.map((r: any) => (
               <div key={r.id} className="row between">
                 {r.referred_member_id ? <Link to={`/members/${r.referred_member_id}`}><Person name={r.referred_member_name ?? r.referred_name} detail={date(r.created_at)} size="sm" /></Link> : <Person name={r.referred_name} detail={date(r.created_at)} size="sm" />}

@@ -70,7 +70,7 @@ export async function eligibility(db: Db, orgId: string, memberId: string, outle
   else if (m.status === 'pending') reason = 'Membership payment is pending';
   else if (!OK_STATUSES.includes(m.status)) reason = m.status === 'expired' ? 'Membership has expired' : 'Membership is not active';
   else if (outletBranchId && membershipBranch !== outletBranchId) reason = 'Membership is for another branch';
-  else if (fee <= 0) reason = 'Complimentary membership — no savings allowance';
+  else if (fee <= 0) reason = 'Complimentary membership: no savings allowance';
   else if (remaining <= 0) reason = 'Savings cap reached for this membership';
   return {
     memberId: m.id, name: m.full_name, memberCode: m.member_code, phone: m.phone, avatarUrl: m.avatar_url,

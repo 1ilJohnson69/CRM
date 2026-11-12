@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { config } from './config.js';
+import { limiter } from './lib/limits.js';
 import { migrate } from './db/migrate.js';
 import { authenticate, requireStaff } from './lib/auth.js';
 import { errorHandler } from './lib/errors.js';
@@ -43,7 +44,7 @@ app.use(cors({ origin: config.corsOrigin }));
 // Fingerprint scanners (ZKTeco / eSSL push protocol) talk plain text at /iclock, outside /api.
 app.use('/iclock', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }), iclockRouter);
 app.use(express.json({ limit: '1mb' }));
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }));
+app.use('/api', limiter(60_000, 600, 'Too many requests. Try again in {wait}.'));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });

@@ -37,7 +37,7 @@ function SetupSteps({ connection }: { connection: 'push' | 'bridge' }) {
   if (connection === 'bridge') {
     return (
       <ol className="steps">
-        <li>Save the device key shown after adding — it's shown once.</li>
+        <li>Save the device key shown after adding. It's shown only once.</li>
         <li>The bridge program on the gym PC sends each punch to <code>/api/biometric-bridge/punches</code> with the header <code>X-Device-Key</code>.</li>
         <li>Body: <code>{'{ "punches": [{ "userId": "145", "time": "2026-11-07 07:12:40" }] }'}</code></li>
       </ol>
@@ -121,7 +121,7 @@ function LinkDialog({ row, onClose }: { row: Unmatched; onClose: () => void }) {
   const m = useMutation({
     mutationFn: (memberId: string) => api.post<{ replayed: number }>('/biometric/link', { branchId: row.branch_id, pin: row.user_pin, memberId }),
     onSuccess: (r) => {
-      toast('success', r.replayed ? `Linked — ${r.replayed} earlier punches added to attendance` : 'Linked');
+      toast('success', r.replayed ? `Linked: ${r.replayed} earlier punches added to attendance` : 'Linked');
       ['bio-unmatched', 'bio-devices', 'bio-punches', 'attendance'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
     },
@@ -185,7 +185,7 @@ export function BiometricPanel() {
                 <div className="stat-strip">
                   <div><div className="k">Status</div><div className="v" style={{ fontSize: 14 }}>{!d.is_active ? 'Switched off' : online(d) ? <span className="row" style={{ gap: 5, color: 'var(--success)' }}><Wifi size={14} />Online</span> : <span className="row" style={{ gap: 5, color: 'var(--warning)' }}><WifiOff size={14} />{d.last_seen_at ? `Seen ${relative(d.last_seen_at)}` : 'Never connected'}</span>}</div></div>
                   <div><div className="k">Punches today</div><div className="v" style={{ fontSize: 14 }}>{d.punches_today}</div></div>
-                  <div><div className="k">Last punch</div><div className="v" style={{ fontSize: 14 }}>{d.last_punch_at ? relative(d.last_punch_at) : '—'}</div></div>
+                  <div><div className="k">Last punch</div><div className="v" style={{ fontSize: 14 }}>{d.last_punch_at ? relative(d.last_punch_at) : '–'}</div></div>
                 </div>
                 {d.connection === 'bridge' && manage && <RotateKey device={d} />}
               </div>

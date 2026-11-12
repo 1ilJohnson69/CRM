@@ -29,7 +29,7 @@ function Table({ cols, rows, empty = 'No data in this range' }: { cols: [string,
   return (
     <div className="table-wrap" style={{ marginTop: 6 }}><table className="tbl">
       <thead><tr>{cols.map(([k, l, , right]) => <th key={k} className={right ? 'r' : ''}>{l}</th>)}</tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([k, , fmt, right]) => <td key={k} className={right ? 'r num' : ''}>{fmt ? fmt(r[k], r) : r[k] ?? '—'}</td>)}</tr>)}</tbody>
+      <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([k, , fmt, right]) => <td key={k} className={right ? 'r num' : ''}>{fmt ? fmt(r[k], r) : r[k] ?? '–'}</td>)}</tr>)}</tbody>
     </table></div>
   );
 }
@@ -87,7 +87,7 @@ function Membership({ d, from, to }: { d: any; from: string; to: string }) {
       <div className="grid g-4">
         <Kpi hero label="Active now" value={number(c.active)} compare={`${c.expiring_soon} expiring soon · ${c.frozen} frozen`} />
         <Kpi label="New members" value={number(c.new)} compare="in this range" />
-        <Kpi label="Renewals" value={number(c.renewals)} compare={c.renewalRate != null ? `${c.renewalRate}% of ${c.ended} memberships that ended renewed` : '—'} />
+        <Kpi label="Renewals" value={number(c.renewals)} compare={c.renewalRate != null ? `${c.renewalRate}% of ${c.ended} memberships that ended renewed` : '–'} />
         <Kpi label="Cancelled · frozen" value={`${c.cancelled} · ${c.frozen}`} compare={`${c.plan_changes} plan changes · ${c.expired} currently expired`} />
       </div>
       <div className="grid g-4">
@@ -111,8 +111,8 @@ function Sales({ d, from, to }: { d: any; from: string; to: string }) {
       <div className="grid g-4">
         <Kpi hero label="Conversion" value={`${f.conversion}%`} compare={`${f.won} won of ${f.leads} leads · ${f.open} still open`} />
         <Kpi label="New leads" value={number(f.leads)} compare={`${f.lost} lost`} />
-        <Kpi label="Time to first contact" value={f.avg_hours_to_contact != null ? `${f.avg_hours_to_contact} h` : '—'} compare="average" />
-        <Kpi label="Time to close" value={f.avg_days_to_close != null ? `${f.avg_days_to_close} days` : '—'} compare="lead created → member" />
+        <Kpi label="Time to first contact" value={f.avg_hours_to_contact != null ? `${f.avg_hours_to_contact} h` : '–'} compare="average" />
+        <Kpi label="Time to close" value={f.avg_days_to_close != null ? `${f.avg_days_to_close} days` : '–'} compare="lead created → member" />
       </div>
       <div className="grid g-dash-1">
         <Card title="Funnel" sub="Leads created in this range">
@@ -129,14 +129,14 @@ function Sales({ d, from, to }: { d: any; from: string; to: string }) {
         </div>
       </div>
       <Card title="Lead sources" bodyClass="" actions={<ExportButton report="sales" table="bySource" from={from} to={to} />}>
-        <Table rows={d.bySource} cols={[['source', 'Source'], ['leads', 'Leads', number, true], ['won', 'Won', number, true], ['conversion', 'Conversion', (v) => (v != null ? `${v}%` : '—'), true], ['revenue', 'Revenue from converts', (v) => <b>{money(v)}</b>, true]]} />
+        <Table rows={d.bySource} cols={[['source', 'Source'], ['leads', 'Leads', number, true], ['won', 'Won', number, true], ['conversion', 'Conversion', (v) => (v != null ? `${v}%` : '–'), true], ['revenue', 'Revenue from converts', (v) => <b>{money(v)}</b>, true]]} />
       </Card>
       <div className="grid g-2">
         <Card title="Salespeople" bodyClass="" actions={<ExportButton report="sales" table="bySalesperson" from={from} to={to} />}>
           <Table rows={d.bySalesperson} cols={[['salesperson', 'Name'], ['leads', 'Leads', number, true], ['won', 'Won', number, true], ['memberships_sold', 'Sold', number, true], ['sales_value', 'Sales value', (v) => <b>{money(v)}</b>, true]]} />
         </Card>
         <Card title="Follow-up performance" sub="Tasks due in this range" bodyClass="" actions={<ExportButton report="sales" table="followUps" from={from} to={to} />}>
-          <Table rows={d.followUps} cols={[['staff', 'Staff'], ['due', 'Due', number, true], ['done', 'Done', number, true], ['on_time', 'On time', (v, r) => (r.due ? `${Math.round((v / r.due) * 100)}%` : '—'), true], ['overdue', 'Overdue', (v) => <span style={{ color: v ? 'var(--danger)' : undefined }}>{v}</span>, true]]} />
+          <Table rows={d.followUps} cols={[['staff', 'Staff'], ['due', 'Due', number, true], ['done', 'Done', number, true], ['on_time', 'On time', (v, r) => (r.due ? `${Math.round((v / r.due) * 100)}%` : '–'), true], ['overdue', 'Overdue', (v) => <span style={{ color: v ? 'var(--danger)' : undefined }}>{v}</span>, true]]} />
         </Card>
       </div>
     </div>
@@ -161,7 +161,7 @@ function Attendance({ d, from, to }: { d: any; from: string; to: string }) {
       <Card title="Peak hours" sub="Average visits per weekday and hour"><Heatmap cells={d.heat.map((h: any) => ({ dow: h.dow, hour: h.hour, avg: Number(h.avg) }))} /></Card>
       <Card title="Class attendance" bodyClass="" actions={<ExportButton report="attendance" table="classes" from={from} to={to} />}>
         <Table rows={d.classes} cols={[['class', 'Class'], ['sessions', 'Sessions', number, true], ['booked', 'Booked', number, true], ['attended', 'Attended', number, true],
-          ['fill_rate', 'Fill rate', (v) => (v != null ? `${v}%` : '—'), true], ['show_rate', 'Show-up', (v) => (v != null ? `${v}%` : '—'), true]]} />
+          ['fill_rate', 'Fill rate', (v) => (v != null ? `${v}%` : '–'), true], ['show_rate', 'Show-up', (v) => (v != null ? `${v}%` : '–'), true]]} />
       </Card>
       <Card title="Inactive members" sub="Active membership, no visit within the inactivity window" bodyClass="" actions={<ExportButton report="attendance" table="inactive" from={from} to={to} />}>
         <Table rows={d.inactive.slice(0, 25)} cols={[['member', 'Member'], ['branch', 'Branch'], ['plan', 'Plan'], ['last_visit', 'Last visit', (v) => (v ? date(v) : 'Never')], ['idle_days', 'Days idle', number, true], ['expires', 'Plan ends', (v) => date(v)]]} empty="Everyone’s showing up" />
@@ -210,7 +210,7 @@ export function ReportsPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Reports</h1><div className="sub">Revenue, membership, sales, attendance and finance — for the branches selected at the top. Every table exports to CSV.</div></div>
+        <div><h1>Reports</h1><div className="sub">Revenue, membership, sales, attendance and finance, for the branches selected at the top. Every table exports to CSV.</div></div>
         <div className="actions row wrap" style={{ alignItems: 'center' }}>
           <Segmented value={preset} onChange={setPreset} options={[...PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: 'custom', label: 'Custom' }]} />
           {preset === 'custom' && <>

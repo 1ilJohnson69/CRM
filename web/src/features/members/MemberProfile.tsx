@@ -79,14 +79,14 @@ function Overview({ m, onTab }: { m: any; onTab: (t: Tab) => void }) {
       </Card>
       <Card title="Contact & details" icon={<Phone />} actions={<span className="faint" style={{ fontSize: 12 }}>{m.branch_name}</span>}>
         <dl className="kv">
-          <dt>Phone</dt><dd>{m.phone ?? '—'}</dd>
-          <dt>Email</dt><dd>{m.email ?? '—'}</dd>
+          <dt>Phone</dt><dd>{m.phone ?? '–'}</dd>
+          <dt>Email</dt><dd>{m.email ?? '–'}</dd>
           <dt>Date of birth</dt><dd>{date(m.date_of_birth)}</dd>
-          <dt>Address</dt><dd>{m.address ?? '—'}</dd>
-          <dt>Emergency</dt><dd>{m.emergency_contact_name ? `${m.emergency_contact_name} · ${m.emergency_contact_phone ?? ''}` : '—'}</dd>
-          <dt>Assigned staff</dt><dd>{m.assigned_staff ?? '—'}</dd>
-          <dt>Source</dt><dd>{m.source ?? '—'}</dd>
-          {m.lead_origin && <><dt>Came in as lead</dt><dd><Link to={`/leads?lead=${m.lead_origin.id}`} style={{ textDecoration: 'underline' }}>{m.lead_origin.source_name ?? 'Lead'} · {date(m.lead_origin.created_at)}</Link>{m.lead_origin.referred_by_name ? <> · referred by <Link to={`/members/${m.lead_origin.referred_by_member_id}`} style={{ textDecoration: 'underline' }}>{m.lead_origin.referred_by_name}</Link></> : null} · converted by {m.lead_origin.assigned_name ?? '—'}</dd></>}
+          <dt>Address</dt><dd>{m.address ?? '–'}</dd>
+          <dt>Emergency</dt><dd>{m.emergency_contact_name ? `${m.emergency_contact_name} · ${m.emergency_contact_phone ?? ''}` : '–'}</dd>
+          <dt>Assigned staff</dt><dd>{m.assigned_staff ?? '–'}</dd>
+          <dt>Source</dt><dd>{m.source ?? '–'}</dd>
+          {m.lead_origin && <><dt>Came in as lead</dt><dd><Link to={`/leads?lead=${m.lead_origin.id}`} style={{ textDecoration: 'underline' }}>{m.lead_origin.source_name ?? 'Lead'} · {date(m.lead_origin.created_at)}</Link>{m.lead_origin.referred_by_name ? <> · referred by <Link to={`/members/${m.lead_origin.referred_by_member_id}`} style={{ textDecoration: 'underline' }}>{m.lead_origin.referred_by_name}</Link></> : null} · converted by {m.lead_origin.assigned_name ?? '–'}</dd></>}
           {m.notes && <><dt>Notes</dt><dd>{m.notes}</dd></>}
         </dl>
       </Card>
@@ -128,7 +128,7 @@ function MembershipTab({ m }: { m: any }) {
               <div className="row wrap"><b style={{ fontSize: 15 }}>{ms.plan_name}</b><StatusBadge status={ms.effective_status} /><span className="badge neutral" style={{ textTransform: 'capitalize' }}>{ms.kind}</span>{isCurrent && <span className="badge accent">Current</span>}</div>
               <div className="muted" style={{ marginTop: 4 }}>{date(ms.start_date)} – {date(ms.end_date)} · {money(ms.price - ms.discount)}{ms.discount ? ` (after ${money(ms.discount)} off)` : ''}</div>
               <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>
-                {ms.invoice_number && <Link to={`/invoices/${ms.invoice_id}`} style={{ textDecoration: 'underline' }}>{ms.invoice_number}</Link>} · sold by {ms.created_by_name ?? '—'} · {ms.freeze_days_used}/{ms.freeze_days_allowed} freeze days used
+                {ms.invoice_number && <Link to={`/invoices/${ms.invoice_id}`} style={{ textDecoration: 'underline' }}>{ms.invoice_number}</Link>} · sold by {ms.created_by_name ?? '–'} · {ms.freeze_days_used}/{ms.freeze_days_allowed} freeze days used
                 {ms.cancel_reason && ` · cancelled: ${ms.cancel_reason}`}
               </div>
             </div>
@@ -160,7 +160,7 @@ function PaymentsTab({ m }: { m: any }) {
           <tbody>{data.data.map((p) => (
             <tr key={p.id} className={`clickable ${p.status === 'voided' ? 'void' : ''}`} onClick={() => navigate(`/invoices/${p.invoice_id}`)}>
               <td style={{ fontWeight: 700 }}>{p.receipt_number}</td><td className="muted">{dateTime(p.paid_at)}</td><td>{p.description}</td>
-              <td><Method method={p.method} /></td><td className="muted num">{p.reference ?? '—'}</td><td className="muted">{p.collected_by_name}</td>
+              <td><Method method={p.method} /></td><td className="muted num">{p.reference ?? '–'}</td><td className="muted">{p.collected_by_name}</td>
               <td className="r amount">{money(p.amount)}</td><td><StatusBadge status={p.status} /></td>
             </tr>
           ))}</tbody>
@@ -183,7 +183,7 @@ function InvoicesTab({ m }: { m: any }) {
           <tbody>{data.data.map((i) => (
             <tr key={i.id} className="clickable" onClick={() => navigate(`/invoices/${i.id}`)}>
               <td style={{ fontWeight: 700 }}>{i.invoice_number}</td><td className="muted">{date(i.issue_date)}</td><td>{i.description}</td>
-              <td className="r amount">{money(i.total)}</td><td className="r amount" style={{ color: i.balance > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{i.balance > 0 ? money(i.balance) : '—'}</td>
+              <td className="r amount">{money(i.total)}</td><td className="r amount" style={{ color: i.balance > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{i.balance > 0 ? money(i.balance) : '–'}</td>
               <td><StatusBadge status={i.status} /></td>
               <td className="r" onClick={(e) => e.stopPropagation()}>
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
@@ -287,7 +287,7 @@ function CommunicationTab({ m }: { m: any }) {
   });
   const { data } = useQuery({ queryKey: ['communications', { memberId: m.id }], queryFn: () => api.get<Paged<any>>('/communications', { memberId: m.id, pageSize: 100 }), enabled: can('communications.log') });
   return (
-    <Card title="Communication" icon={<Contact />} sub={m.marketing_opt_out ? 'Opted out of promotional messages — campaigns skip this member' : 'Receives promotional messages'}
+    <Card title="Communication" icon={<Contact />} sub={m.marketing_opt_out ? 'Opted out of promotional messages, so campaigns skip this member' : 'Receives promotional messages'}
       actions={<>
         {can('members.write') && <label className="check" style={{ fontSize: 13 }}><input type="checkbox" checked={!m.marketing_opt_out} disabled={consent.isPending} onChange={(e) => consent.mutate(!e.target.checked)} />Promotions</label>}
         {can('communications.log') && <Button size="sm" variant="primary" icon={<MessageCircle />} onClick={() => actions.contact({ memberId: m.id, name: m.full_name })}>Contact</Button>}
@@ -344,7 +344,7 @@ function ClassesTab({ m }: { m: any }) {
         <div className="table-wrap" style={{ marginTop: 6 }}><table className="tbl">
           <thead><tr><th>Class</th><th>When</th><th>Trainer</th><th>Status</th><th>Booked via</th></tr></thead>
           <tbody>{data.map((b) => (
-            <tr key={b.id}><td style={{ fontWeight: 700 }}><Link to={`/classes?session=${b.session_id}`}>{b.class_name}</Link></td><td className="muted">{dateTime(b.starts_at)}</td><td className="muted">{b.trainer_name ?? '—'}</td><td><BookingBadge status={b.status} /></td><td className="muted">{b.source === 'app' ? 'App' : 'Desk'}</td></tr>
+            <tr key={b.id}><td style={{ fontWeight: 700 }}><Link to={`/classes?session=${b.session_id}`}>{b.class_name}</Link></td><td className="muted">{dateTime(b.starts_at)}</td><td className="muted">{b.trainer_name ?? '–'}</td><td><BookingBadge status={b.status} /></td><td className="muted">{b.source === 'app' ? 'App' : 'Desk'}</td></tr>
           ))}</tbody>
         </table></div>
       )}
@@ -381,7 +381,7 @@ function PtTab({ m }: { m: any }) {
         {!sessions ? <div style={{ padding: 20 }}><Skeleton h={160} /></div> : !sessions.length ? <Empty title="No PT sessions yet" /> : (
           <div className="table-wrap" style={{ marginTop: 6 }}><table className="tbl">
             <tbody>{sessions.map((a) => (
-              <tr key={a.id}><td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(a.starts_at)}</td><td>{a.staff_name ?? '—'}</td>
+              <tr key={a.id}><td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(a.starts_at)}</td><td>{a.staff_name ?? '–'}</td>
                 <td><span className={`badge ${APPT_STATUS_TONE[a.status]}`}>{APPT_STATUS_LABEL[a.status]}</span></td>
                 <td className="muted" style={{ maxWidth: 320 }}>{a.outcome_notes ?? a.notes ?? ''}</td><td className="r"><AppointmentActions appt={a} /></td></tr>
             ))}</tbody>
@@ -404,7 +404,7 @@ function AppointmentsTab({ m }: { m: any }) {
         <div className="table-wrap" style={{ marginTop: 6 }}><table className="tbl">
           <thead><tr><th>When</th><th>Type</th><th>With</th><th>Status</th><th>Notes</th><th /></tr></thead>
           <tbody>{data.map((a) => (
-            <tr key={a.id}><td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(a.starts_at)}</td><td style={{ fontWeight: 700 }}>{APPT_LABEL[a.type]}</td><td className="muted">{a.staff_name ?? '—'}</td>
+            <tr key={a.id}><td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(a.starts_at)}</td><td style={{ fontWeight: 700 }}>{APPT_LABEL[a.type]}</td><td className="muted">{a.staff_name ?? '–'}</td>
               <td><span className={`badge ${APPT_STATUS_TONE[a.status]}`}>{APPT_STATUS_LABEL[a.status]}</span></td><td className="muted">{a.outcome_notes ?? a.notes ?? ''}</td><td className="r"><AppointmentActions appt={a} /></td></tr>
           ))}</tbody>
         </table></div>
@@ -446,7 +446,7 @@ export function MemberProfile() {
             </div>
           </div>
           <div className="facts">
-            <div className="fact"><div className="k">Expiry</div><div className="v">{cm?.end_date ? date(cm.end_date) : '—'}</div><div className="faint" style={{ fontSize: 12 }}>{cm?.end_date ? daysLabel(cm.days_remaining) : ''}</div></div>
+            <div className="fact"><div className="k">Expiry</div><div className="v">{cm?.end_date ? date(cm.end_date) : '–'}</div><div className="faint" style={{ fontSize: 12 }}>{cm?.end_date ? daysLabel(cm.days_remaining) : ''}</div></div>
             <div className="fact"><div className="k">Outstanding</div><div className="v" style={{ color: due > 0 ? 'var(--warning)' : undefined }}>{money(due)}</div></div>
             <div className="fact"><div className="k">Lifetime value</div><div className="v gold-text">{money(m.balance?.lifetime_value)}</div></div>
             <div className="fact"><div className="k">Last visit</div><div className="v">{m.balance?.last_visit_at ? relative(m.balance.last_visit_at) : 'Never'}</div><div className="faint" style={{ fontSize: 12 }}>{m.balance?.visits_30d ?? 0} visits / 30d</div></div>

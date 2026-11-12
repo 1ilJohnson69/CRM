@@ -76,7 +76,7 @@ automationsRouter.put('/:id', can('automations.manage'), async (req, res) => {
   const id = uuid.parse(req.params.id);
   const before = await loadRule(req, id);
   const b = ruleSchema.parse(req.body);
-  if (before.is_system && b.trigger !== before.trigger) throw conflict('Built-in automations keep their trigger — create a new rule instead');
+  if (before.is_system && b.trigger !== before.trigger) throw conflict('Built-in automations keep their trigger. Create a new rule instead');
   const params = validate(b);
   await tx(async (c) => {
     await c.query(

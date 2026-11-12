@@ -165,7 +165,7 @@ employeesRouter.post('/:id/salary', can('staff.salary', 'expenses.manage'), asyn
     return createExpense(c, req, {
       branchId: b.branchId, categoryId: cats.salaries, amount: b.amount, expenseDate: b.paidOn ?? null, method: b.method, reference: b.reference ?? null,
       vendor: e.full_name, employeeId: id, salaryMonth: `${b.month}-01`,
-      description: `Salary for ${new Date(`${b.month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })}${b.notes ? ` — ${b.notes}` : ''}`,
+      description: `Salary for ${new Date(`${b.month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' })}${b.notes ? ` · ${b.notes}` : ''}`,
     });
   });
   res.status(201).json(row);

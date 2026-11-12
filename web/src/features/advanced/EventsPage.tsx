@@ -59,7 +59,7 @@ function EventDialog({ event, onClose }: { event?: any; onClose: () => void }) {
           {(me?.branches.length ?? 0) > 1 && <Field label="Branch"><select className="select" value={f.branchId} onChange={set('branchId')}>{me!.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>}
           <Field label="Location"><input className="input" value={f.location} onChange={set('location')} placeholder="Studio 1" /></Field>
           <Field label="Capacity" hint="Blank for unlimited"><input className="input num" type="number" min={1} value={f.capacity} onChange={set('capacity')} /></Field>
-          <Field label="Host"><select className="select" value={f.hostId} onChange={set('hostId')}><option value="">—</option>{staff?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
+          <Field label="Host"><select className="select" value={f.hostId} onChange={set('hostId')}><option value="">–</option>{staff?.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
           <Field label="Price (₹)" hint="0 for free"><input className="input num" type="number" min={0} value={f.price} onChange={set('price')} /></Field>
           <Field label="Member price (₹)" hint="Optional"><input className="input num" type="number" min={0} value={f.memberPrice} onChange={set('memberPrice')} /></Field>
           <Field label="Registration closes"><input className="input" type="datetime-local" value={f.registrationClosesAt} onChange={set('registrationClosesAt')} /></Field>
@@ -94,7 +94,7 @@ function RegisterDialog({ event, onClose }: { event: any; onClose: () => void })
     onError: (e) => setError(errMsg(e)),
   });
   return (
-    <Dialog open onClose={onClose} title={`Register for ${event.title}`} sub={full ? 'The event is full — new registrations join the waitlist.' : event.capacity ? `${event.capacity - event.registered} spots left` : 'Unlimited spots'}
+    <Dialog open onClose={onClose} title={`Register for ${event.title}`} sub={full ? 'The event is full. New registrations join the waitlist.' : event.capacity ? `${event.capacity - event.registered} spots left` : 'Unlimited spots'}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={mode === 'member' ? !member : guest.name.trim().length < 2} loading={save.isPending} onClick={() => { setError(''); save.mutate(); }}>
         {full ? 'Add to waitlist' : fee > 0 && collect ? `Register & collect ${money(fee)}` : 'Register'}</Button></>}>
       <div className="form">
@@ -114,7 +114,7 @@ function RegisterDialog({ event, onClose }: { event: any; onClose: () => void })
               <Field label="Paid via"><MethodPicker value={method} onChange={setMethod} /></Field>
               {method !== 'cash' && <Field label={referenceLabel(method)}><input className="input" value={reference} onChange={(e) => setReference(e.target.value)} required={referenceRequired(method)} /></Field>}
             </>}
-            {!collect && <div className="faint" style={{ fontSize: 12.5 }}>An unpaid invoice is raised — collect it later from Payments.</div>}
+            {!collect && <div className="faint" style={{ fontSize: 12.5 }}>An unpaid invoice is raised. Collect it later from Payments.</div>}
           </>
         )}
       </div>
@@ -133,7 +133,7 @@ function CancelEventDialog({ event, onClose }: { event: any; onClose: () => void
   return (
     <Dialog open onClose={onClose} title={`Cancel ${event.title}?`} sub="Registrants are notified in the app. Unpaid invoices are voided; paid ones are listed for refund."
       footer={<><Button onClick={onClose}>Keep event</Button><Button variant="danger" disabled={reason.trim().length < 3} loading={m.isPending} onClick={() => m.mutate()}>Cancel event</Button></>}>
-      <Field label="Reason (shown to members)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Coach unwell — we’ll reschedule soon" autoFocus /></Field>
+      <Field label="Reason (shown to members)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Coach unwell, we’ll reschedule soon" autoFocus /></Field>
     </Dialog>
   );
 }
@@ -210,7 +210,7 @@ export function EventDetail() {
                   <td>{p.member_id ? <Link to={`/members/${p.member_id}`}><Person name={p.name} detail={p.member_code} size="sm" /></Link> : <Person name={p.name} detail={`Guest${p.phone ? ` · ${p.phone}` : ''}`} size="sm" />}</td>
                   <td><span className={`badge ${REG_TONE[p.status]}`}>{REG_LABEL[p.status]}</span>{p.source === 'app' && <span className="faint" style={{ fontSize: 11.5 }}> · app</span>}</td>
                   <td className="muted hide-sm" style={{ whiteSpace: 'nowrap' }}>{dateTime(p.created_at)}</td>
-                  <td>{!p.invoice_id ? <span className="faint">{p.status === 'waitlisted' && Number(e.price) > 0 ? 'Billed if a spot opens' : Number(e.price) > 0 ? '—' : 'Free'}</span> : <Link to={`/invoices/${p.invoice_id}`} className={`badge ${p.invoice_status === 'paid' ? 'success' : p.invoice_status === 'void' ? 'neutral' : 'warning'}`}>
+                  <td>{!p.invoice_id ? <span className="faint">{p.status === 'waitlisted' && Number(e.price) > 0 ? 'Billed if a spot opens' : Number(e.price) > 0 ? '–' : 'Free'}</span> : <Link to={`/invoices/${p.invoice_id}`} className={`badge ${p.invoice_status === 'paid' ? 'success' : p.invoice_status === 'void' ? 'neutral' : 'warning'}`}>
                     {p.invoice_status === 'paid' ? `Paid ${money(p.total)}` : p.invoice_status === 'void' ? 'Void' : `${money(p.total - p.amount_paid)} due`}</Link>}</td>
                   {manage && <td style={{ whiteSpace: 'nowrap' }}>
                     {['registered', 'attended', 'no_show'].includes(p.status) && started && e.status !== 'cancelled' && (
@@ -249,13 +249,13 @@ export function EventsPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Events</h1><div className="sub">Workshops, competitions, seminars and challenges — registration, capacity, attendance and revenue.</div></div>
+        <div><h1>Events</h1><div className="sub">Workshops, competitions, seminars and challenges: registration, capacity, attendance and revenue.</div></div>
         <div className="actions">{can('events.manage') && <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>New event</Button>}</div>
       </div>
       <div className="grid g-4">
-        <section className="card kpi hero"><div className="label"><CalendarDays />Upcoming</div><div className="value">{sum?.upcoming ?? '—'}</div><div className="compare">published events</div></section>
-        <section className="card kpi"><div className="label"><Users />Registrations</div><div className="value">{sum?.upcoming_registrations ?? '—'}</div><div className="compare">for upcoming events</div></section>
-        <section className="card kpi"><div className="label"><Check />Show-up rate</div><div className="value">{sum ? `${sum.show_rate}%` : '—'}</div><div className="compare">attended ÷ registered, past events</div></section>
+        <section className="card kpi hero"><div className="label"><CalendarDays />Upcoming</div><div className="value">{sum?.upcoming ?? '–'}</div><div className="compare">published events</div></section>
+        <section className="card kpi"><div className="label"><Users />Registrations</div><div className="value">{sum?.upcoming_registrations ?? '–'}</div><div className="compare">for upcoming events</div></section>
+        <section className="card kpi"><div className="label"><Check />Show-up rate</div><div className="value">{sum ? `${sum.show_rate}%` : '–'}</div><div className="compare">attended ÷ registered, past events</div></section>
         <section className="card kpi"><div className="label"><IndianRupee />Event revenue</div><div className="value">{money(sum?.revenue_90d ?? 0)}</div><div className="compare">last 90 days</div></section>
       </div>
       <Tabs value={tab} onChange={(t) => { setParams(t === 'upcoming' ? {} : { tab: t }); setPage(1); }} tabs={[{ key: 'upcoming', label: 'Upcoming' }, { key: 'past', label: 'Past' }, { key: 'drafts', label: 'Drafts' }]} />

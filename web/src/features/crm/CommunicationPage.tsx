@@ -108,8 +108,8 @@ function Log() {
                   <td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(c.created_at)}</td>
                   <td><span className="method">{channelIcon(c.channel)}{CHANNEL_LABEL[c.channel]}</span></td>
                   <td><Link to={c.lead_id ? `/leads?lead=${c.lead_id}` : `/members/${c.member_id}`} style={{ fontWeight: 700 }}>{c.subject_name}</Link><div className="faint" style={{ fontSize: 12 }}>{c.lead_id ? 'Lead' : c.member_code}</div></td>
-                  <td style={{ maxWidth: 420 }}><div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.body ?? ''}>{c.template_name && <Badge tone="neutral">{c.template_name}</Badge>} {c.body ?? '—'}</div></td>
-                  <td>{c.outcome ? <span className="badge neutral">{OUTCOME_LABEL[c.outcome] ?? c.outcome}</span> : <span className="faint">—</span>}</td>
+                  <td style={{ maxWidth: 420 }}><div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.body ?? ''}>{c.template_name && <Badge tone="neutral">{c.template_name}</Badge>} {c.body ?? '–'}</div></td>
+                  <td>{c.outcome ? <span className="badge neutral">{OUTCOME_LABEL[c.outcome] ?? c.outcome}</span> : <span className="faint">–</span>}</td>
                   <td className="muted hide-sm">{c.logged_by_name}</td>
                 </tr>
               ))}</tbody>

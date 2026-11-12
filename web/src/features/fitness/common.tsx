@@ -71,7 +71,7 @@ export function AssessmentDialog({ memberId, memberName, previous, existing, app
     </Field>
   );
   return (
-    <Dialog open variant="drawer" onClose={onClose} title={existing ? 'Correct assessment' : 'Record assessment'} sub={existing ? `From ${existing.assessed_on}` : 'Fill in what you measured — everything is optional except one value. BMI is calculated.'}
+    <Dialog open variant="drawer" onClose={onClose} title={existing ? 'Correct assessment' : 'Record assessment'} sub={existing ? `From ${existing.assessed_on}` : 'Fill in what you measured. Everything is optional except one value. BMI is calculated.'}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!member} loading={save.isPending} onClick={() => { setError(''); save.mutate(); }}>Save</Button></>}>
       <div className="form">
         {error && <Alert>{error}</Alert>}
@@ -110,13 +110,13 @@ export function FitnessProfileDialog({ memberId, profile, onClose }: { memberId:
       <div className="form">
         {error && <Alert>{error}</Alert>}
         <div className="form-grid">
-          <Field label="Primary goal"><select className="select" value={f.primaryGoal} onChange={set('primaryGoal')}><option value="">—</option>{Object.entries(GOAL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="Primary goal"><select className="select" value={f.primaryGoal} onChange={set('primaryGoal')}><option value="">–</option>{Object.entries(GOAL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="Target weight (kg)"><input className="input num" type="number" step="0.1" value={f.targetWeightKg} onChange={set('targetWeightKg')} /></Field>
-          <Field label="Experience"><select className="select" value={f.experienceLevel} onChange={set('experienceLevel')}><option value="">—</option>{Object.entries(LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="Experience"><select className="select" value={f.experienceLevel} onChange={set('experienceLevel')}><option value="">–</option>{Object.entries(LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="Training days / week"><input className="input num" type="number" min={1} max={7} value={f.trainingDaysPerWeek} onChange={set('trainingDaysPerWeek')} /></Field>
-          <Field label="Diet"><select className="select" value={f.dietaryPreference} onChange={set('dietaryPreference')}><option value="">—</option>{Object.entries(DIET_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-          <Field label="Trainer"><select className="select" value={f.assignedTrainerId} onChange={set('assignedTrainerId')}><option value="">—</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
-          <Field label="Nutritionist" className="full"><select className="select" value={f.assignedNutritionistId} onChange={set('assignedNutritionistId')}><option value="">—</option>{staff?.filter((s) => s.role_key === 'nutritionist').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
+          <Field label="Diet"><select className="select" value={f.dietaryPreference} onChange={set('dietaryPreference')}><option value="">–</option>{Object.entries(DIET_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="Trainer"><select className="select" value={f.assignedTrainerId} onChange={set('assignedTrainerId')}><option value="">–</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
+          <Field label="Nutritionist" className="full"><select className="select" value={f.assignedNutritionistId} onChange={set('assignedNutritionistId')}><option value="">–</option>{staff?.filter((s) => s.role_key === 'nutritionist').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
           <Field label="Injuries / limitations" className="full"><textarea className="textarea" value={f.injuries} onChange={set('injuries')} /></Field>
           <Field label="Medical notes" className="full" hint="Visible to staff with fitness access only"><textarea className="textarea" value={f.medicalNotes} onChange={set('medicalNotes')} /></Field>
         </div>
@@ -164,7 +164,7 @@ export function AssignPlanDialog({ kind, memberId, memberName, templateId, onClo
           {templates?.filter((t) => t.status === 'active').map((t) => (
             <button type="button" key={t.id} className={`plan-option ${tpl === t.id ? 'on' : ''}`} onClick={() => setTpl(t.id)}>
               <div className="row between"><span className="pn">{t.name}</span><span className="faint" style={{ fontSize: 12 }}>{t.active_assignments} using it</span></div>
-              <div className="pd">{kind === 'workout' ? `${t.goal ?? ''} · ${LEVEL_LABEL[t.level] ?? ''} · ${t.day_count} days/week · ${t.duration_weeks ?? '—'} weeks` : `${t.goal ?? ''} · ${t.calorie_target ?? '—'} kcal · ${t.protein_g ?? '—'} g protein · ${DIET_LABEL[t.diet_type] ?? ''}`}</div>
+              <div className="pd">{kind === 'workout' ? `${t.goal ?? ''} · ${LEVEL_LABEL[t.level] ?? ''} · ${t.day_count} days/week · ${t.duration_weeks ?? '–'} weeks` : `${t.goal ?? ''} · ${t.calorie_target ?? '–'} kcal · ${t.protein_g ?? '–'} g protein · ${DIET_LABEL[t.diet_type] ?? ''}`}</div>
             </button>
           ))}
         </div>

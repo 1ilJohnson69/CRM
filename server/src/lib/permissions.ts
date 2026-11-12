@@ -76,7 +76,7 @@ export const DEFAULT_ROLES: {
   {
     key: 'branch_manager',
     name: 'Branch Manager',
-    description: 'Runs an assigned branch day to day — no revenue figures or business settings',
+    description: 'Runs an assigned branch day to day, without revenue figures or business settings',
     allBranches: false,
     permissions: all.filter((p) => ![
       'branches.manage', 'roles.manage', 'settings.manage', 'automations.manage', 'finance.insights', 'reports.read', 'audit.read',
@@ -119,7 +119,7 @@ export const DEFAULT_ROLES: {
   {
     key: 'counter',
     name: 'Café & Salon Counter',
-    description: 'Records member bills at the café or salon — nothing else',
+    description: 'Records member bills at the café or salon, nothing else',
     allBranches: false,
     permissions: ['outlets.bill'],
   },

@@ -47,7 +47,7 @@ export function streamInvoicePdf(res: Response, data: { invoice: any; items: any
     doc.text(item.description, 48, y, { width: 260 });
     doc.text(String(item.quantity), 320, y, { width: 30, align: 'right' });
     doc.text(money(item.unit_price), 355, y, { width: 60, align: 'right' });
-    doc.text(item.discount ? money(item.discount) : '—', 420, y, { width: 50, align: 'right' });
+    doc.text(item.discount ? money(item.discount) : '–', 420, y, { width: 50, align: 'right' });
     doc.text(money(item.amount), 475, y, { width: 72, align: 'right' });
     y += Math.max(h, 12) + 10;
     doc.moveTo(48, y - 5).lineTo(547, y - 5).strokeColor('#EFE9E3').stroke();

@@ -123,7 +123,7 @@ function ExpenseList() {
             <tbody>{data.data.map((e) => (
               <tr key={e.id} className={e.status === 'voided' ? 'void' : ''}>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(e.expense_date)}</td>
-                <td><b>{e.vendor ?? e.employee_name ?? '—'}</b><div className="faint" style={{ fontSize: 12, maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.expense_number}{e.description ? ` · ${e.description}` : ''}{e.void_reason ? ` · voided: ${e.void_reason}` : ''}</div></td>
+                <td><b>{e.vendor ?? e.employee_name ?? '–'}</b><div className="faint" style={{ fontSize: 12, maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.expense_number}{e.description ? ` · ${e.description}` : ''}{e.void_reason ? ` · voided: ${e.void_reason}` : ''}</div></td>
                 <td><span className="badge neutral">{e.category_name}</span></td>
                 <td className="r amount">{money(e.amount, true)}</td>
                 <td><Method method={e.method} /></td>
@@ -247,7 +247,7 @@ export function ExpensesPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Expenses</h1><div className="sub">Rent, utilities, salaries, stock and everything else paid out — with receipts and profit &amp; loss.</div></div>
+        <div><h1>Expenses</h1><div className="sub">Rent, utilities, salaries, stock and everything else paid out, with receipts and profit &amp; loss.</div></div>
         <div className="actions">{can('expenses.manage') && <Button variant="primary" icon={<Wallet />} onClick={() => setAdding(true)}>Record expense</Button>}</div>
       </div>
       <Tabs value={tab} onChange={(t) => setParams(t === 'list' ? {} : { tab: t })} tabs={[{ key: 'list', label: 'Expenses' }, { key: 'pnl', label: 'Profit & loss' }, { key: 'categories', label: 'Categories' }]} />

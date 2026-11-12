@@ -117,7 +117,7 @@ export function MemberFormDialog({ edit, onClose }: { edit?: any; onClose: () =>
           <Field label="Date of birth"><input className="input" type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} /></Field>
           <Field label="Gender">
             <select className="select" value={f.gender} onChange={set('gender')}>
-              <option value="">—</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
+              <option value="">–</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
             </select>
           </Field>
           <Field label="Branch">

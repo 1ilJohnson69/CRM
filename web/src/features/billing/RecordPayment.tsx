@@ -56,7 +56,7 @@ export function RecordPaymentDialog({ memberId, memberName, invoiceId, onClose }
   }
 
   return (
-    <Dialog open onClose={onClose} title="Record payment" sub="For money collected at the gym — cash, UPI, card or bank transfer."
+    <Dialog open onClose={onClose} title="Record payment" sub="For money collected at the gym: cash, UPI, card or bank transfer."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!invoice} loading={pay.isPending} onClick={() => { setError(null); pay.mutate(); }}>
         Record {money(Number(amount || invoice?.balance || 0))}
       </Button></>}>

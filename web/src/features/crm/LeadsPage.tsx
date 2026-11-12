@@ -164,7 +164,7 @@ function LeadDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   // Merge stage changes and communications into one timeline.
   const timeline = lead ? [
     ...lead.history.map((h: any) => ({ at: h.changed_at, kind: 'stage', text: h.from_stage ? `Moved ${STAGE_LABEL[h.from_stage]} → ${STAGE_LABEL[h.to_stage]}` : 'Lead created', by: h.changed_by_name })),
-    ...lead.communications.map((c: any) => ({ at: c.created_at, kind: c.channel, text: `${CHANNEL_LABEL[c.channel]}${c.outcome ? ` · ${OUTCOME_LABEL[c.outcome] ?? c.outcome}` : ''}${c.body ? ` — ${c.body}` : ''}`, by: c.logged_by_name })),
+    ...lead.communications.map((c: any) => ({ at: c.created_at, kind: c.channel, text: `${CHANNEL_LABEL[c.channel]}${c.outcome ? ` · ${OUTCOME_LABEL[c.outcome] ?? c.outcome}` : ''}${c.body ? `: ${c.body}` : ''}`, by: c.logged_by_name })),
   ].sort((a, b) => b.at.localeCompare(a.at)) : [];
 
   return (
@@ -192,7 +192,7 @@ function LeadDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                 );
               })}
             </div>
-            {lead.stage === 'lost' && <div className="alert">Lost — {lead.lost_reason}</div>}
+            {lead.stage === 'lost' && <div className="alert">Lost: {lead.lost_reason}</div>}
             <div className="row wrap">
               {can('communications.log') && <Button size="sm" icon={<MessageCircle />} onClick={() => setDialog('contact')}>Contact</Button>}
               {lead.phone && <a className="btn sm" href={`tel:${lead.phone}`}><Phone />Call</a>}
@@ -202,15 +202,15 @@ function LeadDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="grid g-2">
               <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
                 <dt>Stage</dt><dd><StageBadge stage={lead.stage} /></dd>
-                <dt>Source</dt><dd>{lead.source_name ?? '—'}{lead.referred_by_name ? ` · by ${lead.referred_by_name}` : ''}</dd>
-                <dt>Interested in</dt><dd>{[lead.plan_name, lead.interested_service].filter(Boolean).join(' · ') || '—'}</dd>
-                <dt>Potential</dt><dd>{lead.potential_value ? money(lead.potential_value) : '—'}</dd>
-                <dt>Budget</dt><dd>{lead.budget ? money(lead.budget) : '—'}</dd>
+                <dt>Source</dt><dd>{lead.source_name ?? '–'}{lead.referred_by_name ? ` · by ${lead.referred_by_name}` : ''}</dd>
+                <dt>Interested in</dt><dd>{[lead.plan_name, lead.interested_service].filter(Boolean).join(' · ') || '–'}</dd>
+                <dt>Potential</dt><dd>{lead.potential_value ? money(lead.potential_value) : '–'}</dd>
+                <dt>Budget</dt><dd>{lead.budget ? money(lead.budget) : '–'}</dd>
               </dl>
               <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-                <dt>Goal</dt><dd>{lead.goal ?? '—'}</dd>
-                <dt>Assigned</dt><dd>{lead.assigned_name ?? '—'}</dd>
-                <dt>Trial</dt><dd>{lead.trial_at ? dateTime(lead.trial_at) : '—'}</dd>
+                <dt>Goal</dt><dd>{lead.goal ?? '–'}</dd>
+                <dt>Assigned</dt><dd>{lead.assigned_name ?? '–'}</dd>
+                <dt>Trial</dt><dd>{lead.trial_at ? dateTime(lead.trial_at) : '–'}</dd>
                 <dt>Created</dt><dd>{date(lead.created_at)}</dd>
                 <dt>Last contact</dt><dd>{lead.last_contacted_at ? relative(lead.last_contacted_at) : 'Never'}</dd>
               </dl>
@@ -223,9 +223,9 @@ function LeadDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                   <div key={f.id} className="fu-row">
                     <span className="fu-ic">{channelIcon(f.type)}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700 }}>{FU_TYPE_LABEL[f.type]} · {PURPOSE_LABEL[f.purpose]}{f.notes ? <span className="muted" style={{ fontWeight: 500 }}> — {f.notes}</span> : null}</div>
+                      <div style={{ fontWeight: 700 }}>{FU_TYPE_LABEL[f.type]} · {PURPOSE_LABEL[f.purpose]}{f.notes ? <span className="muted" style={{ fontWeight: 500 }}> · {f.notes}</span> : null}</div>
                       <div className="faint" style={{ fontSize: 12 }}>
-                        {f.status === 'pending' ? `${f.assigned_name ?? 'Unassigned'}` : `${f.status === 'done' ? OUTCOME_LABEL[f.outcome] ?? 'Done' : 'Cancelled'}${f.outcome_notes ? ` — ${f.outcome_notes}` : ''} · ${f.completed_by_name ?? ''} · ${relative(f.completed_at)}`}
+                        {f.status === 'pending' ? `${f.assigned_name ?? 'Unassigned'}` : `${f.status === 'done' ? OUTCOME_LABEL[f.outcome] ?? 'Done' : 'Cancelled'}${f.outcome_notes ? `: ${f.outcome_notes}` : ''} · ${f.completed_by_name ?? ''} · ${relative(f.completed_at)}`}
                       </div>
                     </div>
                     {f.status === 'pending' ? <><DueBadge due={f.due_at} />{can('followups.manage') && <Button size="sm" onClick={() => setDialog({ complete: { ...f, subject_name: lead.full_name } })}>Done</Button>}</> : <span className="badge neutral">{f.status}</span>}
@@ -282,11 +282,11 @@ function LeadList({ filters, onOpen }: { filters: Record<string, string | undefi
               <tr key={l.id} className="clickable" onClick={() => onOpen(l.id)}>
                 <td><Person name={l.full_name} detail={l.phone ?? l.email} /></td>
                 <td><StageBadge stage={l.stage} /></td>
-                <td className="muted">{l.source_name ?? '—'}</td>
-                <td className="muted">{l.plan_name ?? l.interested_service ?? '—'}</td>
-                <td className="r amount">{l.potential_value ? money(l.potential_value) : '—'}</td>
-                <td>{['won', 'lost'].includes(l.stage) ? <span className="faint">—</span> : <DueBadge due={l.next_follow_up_at} />}</td>
-                <td className="muted hide-sm">{l.assigned_name ?? '—'}</td>
+                <td className="muted">{l.source_name ?? '–'}</td>
+                <td className="muted">{l.plan_name ?? l.interested_service ?? '–'}</td>
+                <td className="r amount">{l.potential_value ? money(l.potential_value) : '–'}</td>
+                <td>{['won', 'lost'].includes(l.stage) ? <span className="faint">–</span> : <DueBadge due={l.next_follow_up_at} />}</td>
+                <td className="muted hide-sm">{l.assigned_name ?? '–'}</td>
                 <td className="muted hide-sm">{relative(l.created_at)}</td>
               </tr>
             ))}</tbody>

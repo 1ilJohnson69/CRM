@@ -113,12 +113,12 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
                     <span className="num" style={{ textAlign: 'right' }}><b>{c.reachable}</b>{!c.connected && <div style={{ fontSize: 11, color: 'var(--warning)' }}>manual send</div>}</span>
                   </div>
                 ))}
-                {reach.byChannel.some((c: any) => !c.connected) && <div className="faint" style={{ fontSize: 12 }}>No gateway connected for some channels — those messages wait in Communication › Outbox for staff to send.</div>}
+                {reach.byChannel.some((c: any) => !c.connected) && <div className="faint" style={{ fontSize: 12 }}>No gateway connected for some channels: those messages wait in Communication › Outbox for staff to send.</div>}
               </div>
             )}
           </Card>
           <Card title="Preview" icon={<MessageCircle />}>
-            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => ({ first_name: 'Priya', plan: 'Quarterly', expiry_date: '12 Oct 2026', gym: 'LYFT GO', branch: 'LYFT', offer_code: f.offerCode || 'CODE', offer_valid_until: f.offerValidUntil ? date(f.offerValidUntil) : '—', referral_code: 'A1B2C3D', points: '1,240' } as Record<string, string>)[k] ?? '')}</div>
+            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => ({ first_name: 'Priya', plan: 'Quarterly', expiry_date: '12 Oct 2026', gym: 'LYFT GO', branch: 'LYFT', offer_code: f.offerCode || 'CODE', offer_valid_until: f.offerValidUntil ? date(f.offerValidUntil) : '–', referral_code: 'A1B2C3D', points: '1,240' } as Record<string, string>)[k] ?? '')}</div>
           </Card>
         </div>
       </div>
@@ -197,7 +197,7 @@ export function CampaignDetail() {
             </Card>
           </div>
         </>
-      ) : <Alert tone="info">{c.status === 'scheduled' ? `Goes out ${dateTime(c.scheduled_at)}.` : c.status === 'cancelled' ? 'This campaign was cancelled.' : 'Draft — nothing has been sent.'} Results appear here once it’s sent.</Alert>}
+      ) : <Alert tone="info">{c.status === 'scheduled' ? `Goes out ${dateTime(c.scheduled_at)}.` : c.status === 'cancelled' ? 'This campaign was cancelled.' : 'Draft: nothing has been sent.'} Results appear here once it’s sent.</Alert>}
       <Card title="Message" icon={<MessageCircle />}>
         {c.subject && <div className="faint" style={{ marginBottom: 6 }}>Subject: {c.subject}</div>}
         <div className="bubble">{c.body}</div>
@@ -216,7 +216,7 @@ export function CampaignDetail() {
                     <td>{r.member_id ? <Link to={`/members/${r.member_id}`}><Person name={r.name} detail={r.member_code} size="sm" /></Link> : <Person name={r.name} detail={`Lead · ${r.lead_stage?.replace('_', ' ')}`} size="sm" />}</td>
                     <td className="muted"><span className="row" style={{ gap: 6 }}>{CHANNEL_META[r.channel].icon}{CHANNEL_META[r.channel].label}</span></td>
                     <td><span className={`badge ${r.status === 'skipped' ? 'neutral' : r.status === 'failed' ? 'danger' : r.status === 'queued' ? 'warning' : 'success'}`}>{r.status}</span>{r.skip_reason && <span className="faint" style={{ fontSize: 12 }}> · {r.skip_reason}</span>}</td>
-                    <td className="r amount">{Number(r.paid) > 0 ? money(r.paid) : r.lead_converted ? <span className="badge success">Joined</span> : <span className="faint">—</span>}</td>
+                    <td className="r amount">{Number(r.paid) > 0 ? money(r.paid) : r.lead_converted ? <span className="badge success">Joined</span> : <span className="faint">–</span>}</td>
                   </tr>
                 ))}</tbody></table>
             )}
@@ -242,14 +242,14 @@ export function MarketingPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Marketing</h1><div className="sub">Campaigns to segments and leads on WhatsApp, SMS, email and app push — with results measured in payments, not opens.</div></div>
+        <div><h1>Marketing</h1><div className="sub">Campaigns to segments and leads on WhatsApp, SMS, email and app push, with results measured in payments, not opens.</div></div>
         <div className="actions">{can('marketing.manage') && <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>New campaign</Button>}</div>
       </div>
       <div className="grid g-4">
         <section className="card kpi hero"><div className="label"><IndianRupee />Influenced revenue</div><div className="value">{money(sum?.revenue ?? 0)}</div><div className="compare">campaigns sent in the last 90 days</div></section>
-        <section className="card kpi"><div className="label"><Send />Campaigns sent</div><div className="value">{sum?.sent_90d ?? '—'}</div><div className="compare">{sum?.scheduled ?? 0} scheduled · {sum?.drafts ?? 0} drafts</div></section>
+        <section className="card kpi"><div className="label"><Send />Campaigns sent</div><div className="value">{sum?.sent_90d ?? '–'}</div><div className="compare">{sum?.scheduled ?? 0} scheduled · {sum?.drafts ?? 0} drafts</div></section>
         <section className="card kpi"><div className="label"><Users />People reached</div><div className="value">{number(sum?.reached ?? 0)}</div><div className="compare">last 90 days</div></section>
-        <section className="card kpi"><div className="label"><Target />Conversions</div><div className="value">{number(sum?.conversions ?? 0)}</div><div className="compare">{sum?.reached ? `${Math.round((sum.conversions / sum.reached) * 100)}% of reached` : '—'}</div></section>
+        <section className="card kpi"><div className="label"><Target />Conversions</div><div className="value">{number(sum?.conversions ?? 0)}</div><div className="compare">{sum?.reached ? `${Math.round((sum.conversions / sum.reached) * 100)}% of reached` : '–'}</div></section>
       </div>
       <Tabs value={status || 'all'} onChange={(t) => { setParams(t === 'all' ? {} : { status: t }); setPage(1); }}
         tabs={[{ key: 'all', label: 'All' }, { key: 'sent', label: 'Sent' }, { key: 'scheduled', label: 'Scheduled' }, { key: 'draft', label: 'Drafts' }]} />
@@ -264,9 +264,9 @@ export function MarketingPage() {
                   <td className="muted hide-sm">{audienceLabel(c.audience, meta)}</td>
                   <td><span className="row" style={{ gap: 6 }}>{c.channels.map((ch: string) => <span key={ch} title={CHANNEL_META[ch].label} className="faint">{CHANNEL_META[ch].icon}</span>)}</span></td>
                   <td><span className={`badge ${STATUS_TONE[c.status]}`} style={{ textTransform: 'capitalize' }}>{c.status}</span></td>
-                  <td className="r num">{c.status === 'sent' ? number(c.reached) : '—'}</td>
-                  <td className="r num">{c.status === 'sent' ? <>{c.conversions} <span className="faint">{c.reached ? `${Math.round((c.conversions / c.reached) * 100)}%` : ''}</span></> : '—'}</td>
-                  <td className="r amount">{c.status === 'sent' ? money(c.revenue) : '—'}</td>
+                  <td className="r num">{c.status === 'sent' ? number(c.reached) : '–'}</td>
+                  <td className="r num">{c.status === 'sent' ? <>{c.conversions} <span className="faint">{c.reached ? `${Math.round((c.conversions / c.reached) * 100)}%` : ''}</span></> : '–'}</td>
+                  <td className="r amount">{c.status === 'sent' ? money(c.revenue) : '–'}</td>
                 </tr>
               ))}</tbody>
             </table>

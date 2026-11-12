@@ -134,7 +134,7 @@ function Counter({ outlets }: { outlets: Outlet[] }) {
                   <div><div className="k">Collect</div><div className="v gold-text">{money(quote.net, true)}</div></div>
                 </div>
               )}
-              {quote?.capped && <Alert tone="warning">Savings cap reached on this bill — only {money(quote.discount, true)} off instead of {quote.pct}%.</Alert>}
+              {quote?.capped && <Alert tone="warning">Savings cap reached on this bill: only {money(quote.discount, true)} off instead of {quote.pct}%.</Alert>}
               <Button variant="primary" size="lg" className="block" type="submit" disabled={!quote} loading={record.isPending}>Record bill{quote ? ` · collect ${money(quote.net, true)}` : ''}</Button>
             </>
           )}
@@ -143,7 +143,7 @@ function Counter({ outlets }: { outlets: Outlet[] }) {
       <Card title="How it works" icon={<IndianRupee />}>
         <div className="stack" style={{ gap: 10, fontSize: 13.5 }}>
           <div>Members with an <b>active membership</b> at {outlet!.branch_name} get <b>{outlet!.discount_pct}% off</b> at {outlet!.name}.</div>
-          <div>Their total savings are capped at <b>what they paid for their membership</b> — an annual member who paid ₹20,000 can save up to ₹20,000. When a bill would cross the cap, only the remainder comes off.</div>
+          <div>Their total savings are capped at <b>what they paid for their membership</b>. An annual member who paid ₹20,000 can save up to ₹20,000. When a bill would cross the cap, only the remainder comes off.</div>
           <div className="faint">Expired, frozen or unpaid memberships get no discount. Bills can only be voided by the owner.</div>
           <div className="stat-strip" style={{ marginTop: 6, gridTemplateColumns: `repeat(${active.length}, minmax(0, 1fr))` }}>{active.map((o) => <div key={o.id}><div className="k">{o.name}</div><div className="v">{number(o.bills_today)}</div><div className="faint" style={{ fontSize: 12 }}>bills today</div></div>)}</div>
         </div>
@@ -187,7 +187,7 @@ function Report() {
           <div className="card kpi hero"><div className="label"><TrendingUp />Member sales</div><div className="value">{money(data.totals.gross)}</div><div className="meta"><div className="stack" style={{ gap: 4 }}><Trend value={data.totals.grossChange} /><span className="compare">vs previous {days} days</span></div></div></div>
           <div className="card kpi"><div className="label"><IndianRupee />Members saved</div><div className="value">{money(data.totals.discount)}</div><div className="meta"><div className="stack" style={{ gap: 4 }}><Trend value={data.totals.discountChange} /><span className="compare">{data.totals.gross ? Math.round((data.totals.discount / data.totals.gross) * 100) : 0}% of sales</span></div></div></div>
           <div className="card kpi"><div className="label"><Receipt />Collected</div><div className="value">{money(data.totals.net)}</div><div className="meta"><span className="compare">{number(data.totals.bills)} bills{data.totals.capped ? ` · ${data.totals.capped} hit the cap` : ''}</span></div></div>
-          <div className="card kpi"><div className="label"><Users />Members using it</div><div className="value">{number(data.totals.members)}</div><div className="meta"><span className="compare">{data.totals.members ? money(data.totals.gross / data.totals.members) : '—'} spent each</span></div></div>
+          <div className="card kpi"><div className="label"><Users />Members using it</div><div className="value">{number(data.totals.members)}</div><div className="meta"><span className="compare">{data.totals.members ? money(data.totals.gross / data.totals.members) : '–'} spent each</span></div></div>
         </div>
       )}
       <div className="grid g-dash-1">
@@ -360,7 +360,7 @@ export function OutletsPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Café &amp; Salon</h1><div className="sub">Member discounts at LYFT Café and Toni &amp; Guy — bills, savings and each member's allowance.</div></div>
+        <div><h1>Café &amp; Salon</h1><div className="sub">Member discounts at LYFT Café and Toni &amp; Guy: bills, savings and each member's allowance.</div></div>
       </div>
       {tabs.length > 1 && <Tabs value={tab} onChange={(t) => setParams(t === 'counter' ? {} : { tab: t })} tabs={tabs} />}
       {!outlets ? <Skeleton h={320} /> : (

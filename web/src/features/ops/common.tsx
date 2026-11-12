@@ -194,7 +194,7 @@ export function SellPtDialog({ memberId, memberName, onClose }: { memberId?: str
     );
   }
   return (
-    <Dialog open onClose={onClose} title="Sell PT package" sub="Sessions are counted from completed appointments — never edited by hand."
+    <Dialog open onClose={onClose} title="Sell PT package" sub="Sessions are counted from completed appointments, never edited by hand."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!member || !pkg} loading={m.isPending} onClick={() => { setError(''); m.mutate(); }}>{collect ? `Sell & collect ${money(Number(amount || total))}` : 'Sell package'}</Button></>}>
       <div className="form">
         {error && <Alert>{error}</Alert>}

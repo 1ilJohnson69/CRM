@@ -50,7 +50,7 @@ export function FollowUpRow({ f, onComplete, onContact, compact }: { f: any; onC
         </div>
         <div className="faint" style={{ fontSize: 12, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {FU_TYPE_LABEL[f.type]}{f.notes ? ` · ${f.notes}` : ''}{!compact && f.assigned_name ? ` · ${f.assigned_name}` : ''}
-          {f.status !== 'pending' && ` · ${f.status === 'done' ? OUTCOME_LABEL[f.outcome] ?? 'Done' : 'Cancelled'}${f.outcome_notes ? ` — ${f.outcome_notes}` : ''}`}
+          {f.status !== 'pending' && ` · ${f.status === 'done' ? OUTCOME_LABEL[f.outcome] ?? 'Done' : 'Cancelled'}${f.outcome_notes ? `: ${f.outcome_notes}` : ''}`}
         </div>
       </div>
       {f.status === 'pending' ? (

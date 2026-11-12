@@ -46,7 +46,7 @@ export function MembersList() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Members</h1><div className="sub">One profile per person — the same record the member app reads.</div></div>
+        <div><h1>Members</h1><div className="sub">One profile per person: the same record the member app reads.</div></div>
         <div className="actions">{can('members.write') && <Button variant="primary" icon={<UserPlus />} onClick={actions.addMember}>Add member</Button>}</div>
       </div>
       <section className="card">
@@ -75,10 +75,10 @@ export function MembersList() {
                   <tr key={m.id} className="clickable" onClick={() => navigate(`/members/${m.id}`)}>
                     <td><Person name={m.full_name} detail={m.member_code} /></td>
                     <td className="muted num">{m.phone}</td>
-                    <td>{m.plan_name ?? <span className="faint">—</span>}</td>
+                    <td>{m.plan_name ?? <span className="faint">–</span>}</td>
                     <td><StatusBadge status={m.status} /></td>
-                    <td>{m.end_date ? <><div>{date(m.end_date)}</div><div className="faint" style={{ fontSize: 12 }}>{daysLabel(m.days_remaining)}</div></> : '—'}</td>
-                    <td className="r amount" style={{ color: m.outstanding > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{m.outstanding > 0 ? money(m.outstanding) : '—'}</td>
+                    <td>{m.end_date ? <><div>{date(m.end_date)}</div><div className="faint" style={{ fontSize: 12 }}>{daysLabel(m.days_remaining)}</div></> : '–'}</td>
+                    <td className="r amount" style={{ color: m.outstanding > 0 ? 'var(--warning)' : 'var(--text-3)' }}>{m.outstanding > 0 ? money(m.outstanding) : '–'}</td>
                     <td className="r num hide-sm">{money(m.lifetime_value)}</td>
                     <td className="muted hide-sm" style={{ whiteSpace: 'nowrap' }}>{m.last_visit_at ? relative(m.last_visit_at) : 'Never'}</td>
                     <td className="muted hide-sm">{m.branch_name}</td>

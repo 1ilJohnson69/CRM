@@ -44,8 +44,8 @@ function Clients() {
                 <td><Link to={`/members/${p.member_id}`}><Person name={p.member_name} detail={p.member_code} size="sm" /></Link></td>
                 <td>{p.package_name}</td>
                 <td><PackageProgress used={p.sessions_used} booked={p.sessions_booked} total={p.sessions_total} /><div className="faint num" style={{ fontSize: 11.5, marginTop: 3 }}>{p.sessions_used}/{p.sessions_total} used · {p.sessions_booked} booked</div></td>
-                <td className="muted">{p.trainer_name ?? '—'}</td>
-                <td className="muted">{p.next_session_at ? dateTime(p.next_session_at) : p.effective_status === 'active' ? <span style={{ color: 'var(--warning)' }}>Not booked</span> : '—'}</td>
+                <td className="muted">{p.trainer_name ?? '–'}</td>
+                <td className="muted">{p.next_session_at ? dateTime(p.next_session_at) : p.effective_status === 'active' ? <span style={{ color: 'var(--warning)' }}>Not booked</span> : '–'}</td>
                 <td className="muted">{date(p.expires_on)}</td>
                 <td><PkgBadge status={p.effective_status} /></td>
                 {can('appointments.manage') && <td>{p.effective_status === 'active' && p.sessions_remaining - p.sessions_booked > 0 && (

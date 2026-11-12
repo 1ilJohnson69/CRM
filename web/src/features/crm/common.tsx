@@ -182,7 +182,7 @@ export function ContactDialog({ target, onClose }: { target: ContactTarget; onCl
             </Field>
           </>
         )}
-        <Field label={isMessage ? 'Message' : 'Notes'} hint={isMessage ? 'Sent from your own app — the CRM keeps a copy.' : undefined}>
+        <Field label={isMessage ? 'Message' : 'Notes'} hint={isMessage ? 'Sent from your own app. The CRM keeps a copy.' : undefined}>
           <textarea className="textarea" style={{ minHeight: isMessage ? 120 : 80 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder={channel === 'call' ? 'What did you discuss?' : ''} />
         </Field>
         {channel !== 'note' && (

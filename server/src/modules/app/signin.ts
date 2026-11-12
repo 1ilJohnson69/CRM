@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { Router, type Request } from 'express';
-import rateLimit from 'express-rate-limit';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { config } from '../../config.js';
+import { limiter } from '../../lib/limits.js';
 import { one, pool, query, tx, type Db } from '../../db/pool.js';
 import { auth, can, branchScope } from '../../lib/auth.js';
 import { audit, notify } from '../../lib/audit.js';
@@ -207,8 +207,8 @@ export const appSignInRouter = Router();
 
 // Per address, on top of the per-number limits below (stops code-pumping from one source). Generous,
 // because many phones on Indian mobile networks share one public address.
-const sendLimiter = rateLimit({ windowMs: 10 * 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
-const verifyLimiter = rateLimit({ windowMs: 10 * 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
+const sendLimiter = limiter(10 * 60_000, 60, 'Too many codes requested from this network. Try again in {wait}.');
+const verifyLimiter = limiter(10 * 60_000, 120, 'Too many attempts from this network. Try again in {wait}.');
 const phoneBody = z.object({ phone: z.string().trim().min(10).max(16) });
 
 appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {

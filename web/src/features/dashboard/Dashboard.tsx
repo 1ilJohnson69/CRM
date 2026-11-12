@@ -155,9 +155,9 @@ function RevenueOverview() {
     <Card title="Revenue overview" icon={<LineChart />} glow="soft" sub="Collected payments, split by service"
       actions={<Segmented value={days} onChange={setDays} options={[{ value: 7, label: '7D' }, { value: 30, label: '30D' }, { value: 90, label: '90D' }, { value: 365, label: '12M' }]} />}>
       <div className="stat-strip" style={{ marginBottom: 14 }}>
-        <div><div className="k">Total revenue</div><div className="v">{data ? money(data.total) : '—'}</div></div>
-        <div><div className="k">Avg / day</div><div className="v">{data ? money(data.averageDaily) : '—'}</div></div>
-        <div><div className="k">Growth</div><div className="v">{data ? <Trend value={data.growth} /> : '—'}<span className="faint" style={{ fontSize: 11, fontWeight: 600, marginLeft: 6 }}>vs prior {days === 365 ? '12M' : `${days}D`}</span></div></div>
+        <div><div className="k">Total revenue</div><div className="v">{data ? money(data.total) : '–'}</div></div>
+        <div><div className="k">Avg / day</div><div className="v">{data ? money(data.averageDaily) : '–'}</div></div>
+        <div><div className="k">Growth</div><div className="v">{data ? <Trend value={data.growth} /> : '–'}<span className="faint" style={{ fontSize: 11, fontWeight: 600, marginLeft: 6 }}>vs prior {days === 365 ? '12M' : `${days}D`}</span></div></div>
       </div>
       {!data ? <Skeleton h={260} /> : (
         <>
@@ -267,7 +267,7 @@ function Attention() {
                     <td>{r.plan_name}</td>
                     <td><div style={{ fontWeight: 700 }}>{daysLabel(r.days_remaining)}</div><div className="faint" style={{ fontSize: 12 }}>{date(r.end_date)}</div></td>
                     <td className="r amount">{money(r.renewal_amount)}</td>
-                    <td className="hide-sm muted">{r.assigned_staff ?? '—'}</td>
+                    <td className="hide-sm muted">{r.assigned_staff ?? '–'}</td>
                     <td className="r">
                       <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
                         <a className="btn ghost sm" href={`tel:${r.phone}`} title={`Call ${r.phone}`} aria-label={`Call ${r.full_name}`}><Phone /></a>
@@ -384,7 +384,7 @@ function TodayCard() {
             .sort((x, y) => x.at.localeCompare(y.at)).slice(0, 10).map((x: any) => x.kind === 'class' ? (
               <Link key={x.c.id} to={`/classes?session=${x.c.id}`} className="fu-row">
                 <span className="num" style={{ width: 62, fontWeight: 800 }}>{timeLabel(x.c.starts_at)}</span>
-                <div style={{ flex: 1, minWidth: 0 }}><b>{x.c.class_name}</b><div className="faint" style={{ fontSize: 12 }}>{x.c.trainer_name ?? '—'} · {x.c.booked}/{x.c.capacity} booked{x.c.waitlisted ? ` · ${x.c.waitlisted} waitlisted` : ''}</div></div>
+                <div style={{ flex: 1, minWidth: 0 }}><b>{x.c.class_name}</b><div className="faint" style={{ fontSize: 12 }}>{x.c.trainer_name ?? '–'} · {x.c.booked}/{x.c.capacity} booked{x.c.waitlisted ? ` · ${x.c.waitlisted} waitlisted` : ''}</div></div>
                 <span className="badge neutral">Class</span>
               </Link>
             ) : (
@@ -418,7 +418,7 @@ function SalesPipeline() {
               <button key={s.stage} className="pipe-stage" onClick={() => navigate('/leads')}>
                 <div className="k">{STAGE_LABEL[s.stage]}</div>
                 <div className="v">{s.count}</div>
-                <div className="m">{s.value ? moneyShort(s.value) : '—'}</div>
+                <div className="m">{s.value ? moneyShort(s.value) : '–'}</div>
                 <div className="bar" style={{ background: STAGE_COLOR[s.stage], opacity: 0.35 + (s.count / maxCount) * 0.65 }} />
               </button>
             ))}
@@ -466,9 +466,9 @@ function MyFollowUps() {
   return (
     <Card title="My follow-ups" icon={<PhoneCall />} actions={<Link className="btn ghost sm" to="/follow-ups">All</Link>}>
       <div className="stat-strip" style={{ marginBottom: 12 }}>
-        <div><div className="k">Overdue</div><div className="v" style={{ color: summary?.overdue ? 'var(--danger)' : undefined }}>{summary?.overdue ?? '—'}</div></div>
-        <div><div className="k">Today</div><div className="v">{summary?.today ?? '—'}</div></div>
-        <div><div className="k">Done today</div><div className="v">{summary?.done_today ?? '—'}</div></div>
+        <div><div className="k">Overdue</div><div className="v" style={{ color: summary?.overdue ? 'var(--danger)' : undefined }}>{summary?.overdue ?? '–'}</div></div>
+        <div><div className="k">Today</div><div className="v">{summary?.today ?? '–'}</div></div>
+        <div><div className="k">Done today</div><div className="v">{summary?.done_today ?? '–'}</div></div>
       </div>
       {!overdue || !today ? <Skeleton h={200} /> : !rows.length ? <Empty icon={<CheckCircle2 size={20} />} title="All clear">Nothing due today.</Empty> : (
         <div className="stack" style={{ gap: 6, maxHeight: 330, overflowY: 'auto' }}>

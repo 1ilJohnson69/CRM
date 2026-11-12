@@ -84,7 +84,7 @@ export async function seedBusiness() {
     );
     await q(
       `INSERT INTO loyalty_transactions (organization_id, member_id, branch_id, reason, points, source_key, description, invoice_id, created_at)
-       SELECT DISTINCT ON (ms.id) ms.organization_id, ms.member_id, ms.branch_id, 'renewal', $2, 'membership:' || ms.id, 'Renewal bonus — thanks for staying with us', i.id,
+       SELECT DISTINCT ON (ms.id) ms.organization_id, ms.member_id, ms.branch_id, 'renewal', $2, 'membership:' || ms.id, 'Renewal bonus: thanks for staying with us', i.id,
               (SELECT max(p.paid_at) FROM payments p WHERE p.invoice_id = i.id AND p.status = 'recorded')
          FROM memberships ms JOIN invoice_items ii ON ii.membership_id = ms.id JOIN invoices i ON i.id = ii.invoice_id
         WHERE ms.organization_id = $1 AND ms.kind = 'renewal' AND i.status = 'paid'`,
@@ -108,7 +108,7 @@ export async function seedBusiness() {
         `INSERT INTO loyalty_transactions (organization_id, member_id, branch_id, reason, points, description, created_by, created_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [org.id, m.id, m.branch_id, isEvent ? 'event' : 'challenge', isEvent ? 150 : 300,
-          isEvent ? 'LYFT GO Anniversary 5K — finisher' : '30-day Summer Shred Challenge — completed', admin.id, ts(addToDate(now, 'day', isEvent ? -40 : -62), 19)],
+          isEvent ? 'LYFT GO Anniversary 5K finisher' : '30-day Summer Shred Challenge completed', admin.id, ts(addToDate(now, 'day', isEvent ? -40 : -62), 19)],
       );
     }
 
@@ -122,7 +122,7 @@ export async function seedBusiness() {
       for (const b of branches) {
         const code = String(b.code).slice(0, 3).toUpperCase();
         const rentOn = at(3);
-        if (rentOn) await expense(b.id, 'rent', RENT[code] ?? 75000, rentOn, { vendor: `${b.name} property owner`, description: `Rent — ${b.name}` });
+        if (rentOn) await expense(b.id, 'rent', RENT[code] ?? 75000, rentOn, { vendor: `${b.name} property owner`, description: `Rent · ${b.name}` });
         const power = at(9);
         if (power) await expense(b.id, 'utilities', int(22, 34) * 1000 + int(0, 999), power, { vendor: 'APEPDCL', description: 'Electricity' });
         const water = at(12);
@@ -196,7 +196,7 @@ export async function seedBusiness() {
         await q(
           `INSERT INTO loyalty_transactions (organization_id, member_id, branch_id, reason, points, source_key, description, created_at) VALUES
              ($1,$2,$3,'referral',$4,$5,$6,$7), ($1,$8,$3,'referral_welcome',$9,$5,'Welcome bonus for joining through a referral',$7)`,
-          [org.id, referrer, m.branch_id, settings.referralPoints, `referral:${r.id}`, `Referral reward — ${m.full_name} joined`, paid!.at, m.id, settings.refereePoints],
+          [org.id, referrer, m.branch_id, settings.referralPoints, `referral:${r.id}`, `Referral reward: ${m.full_name} joined`, paid!.at, m.id, settings.refereePoints],
         );
       }
     }
@@ -230,7 +230,7 @@ export async function seedBusiness() {
       await q(
         `INSERT INTO loyalty_transactions (organization_id, member_id, branch_id, reason, points, source_key, description, created_at) VALUES
            ($1,$2,$3,'referral',$4,$5,$6,$7), ($1,$8,$3,'referral_welcome',$9,$5,'Welcome bonus for joining through a referral',$7)`,
-        [org.id, r.referrer_member_id, r.branch_id, settings.referralPoints, `referral:${r.id}`, `Referral reward — ${r.referred_name} joined`, r.paid_at, r.referred_member_id, settings.refereePoints],
+        [org.id, r.referrer_member_id, r.branch_id, settings.referralPoints, `referral:${r.id}`, `Referral reward: ${r.referred_name} joined`, r.paid_at, r.referred_member_id, settings.refereePoints],
       );
     }
 

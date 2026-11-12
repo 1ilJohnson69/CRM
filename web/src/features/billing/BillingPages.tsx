@@ -39,7 +39,7 @@ function VoidDialog({ payment, onClose }: { payment: any; onClose: () => void })
       <div className="form">
         {error && <Alert>{error}</Alert>}
         <Alert tone="warning">The invoice balance goes back up. If nothing remains paid, the membership on it returns to “payment pending”.</Alert>
-        <Field label="Reason" hint="Required — recorded in the audit log"><input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Entered twice by mistake" /></Field>
+        <Field label="Reason" hint="Required. Recorded in the audit log"><input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Entered twice by mistake" /></Field>
       </div>
     </Dialog>
   );
@@ -58,7 +58,7 @@ export function PaymentsPage() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Payments</h1><div className="sub">Every rupee collected at the desk — cash, UPI, card and bank transfer.</div></div>
+        <div><h1>Payments</h1><div className="sub">Every rupee collected at the desk: cash, UPI, card and bank transfer.</div></div>
         <div className="actions">{can('payments.create') && <Button variant="primary" icon={<CreditCard />} onClick={() => actions.recordPayment()}>Record payment</Button>}</div>
       </div>
       <section className="card">
@@ -86,7 +86,7 @@ export function PaymentsPage() {
                   <td className="muted">{(p.services ?? '').split(',').map((s: string) => SERVICE_LABEL[s] ?? s).join(', ')}</td>
                   <td className="r amount">{money(p.amount, true)}</td>
                   <td><Method method={p.method} /></td>
-                  <td className="muted num hide-sm">{p.reference ?? '—'}</td>
+                  <td className="muted num hide-sm">{p.reference ?? '–'}</td>
                   <td className="muted hide-sm">{p.collected_by_name}</td>
                   <td className="muted" style={{ whiteSpace: 'nowrap' }}>{dateTime(p.paid_at)}</td>
                   <td><StatusBadge status={p.status} /></td>
@@ -181,7 +181,7 @@ export function InvoicesPage() {
                   <td className="muted">{date(i.issue_date)}</td>
                   <td className="r amount">{money(i.total, true)}</td>
                   <td className="r num muted">{money(i.amount_paid, true)}</td>
-                  <td className="r amount" style={{ color: i.balance > 0 && i.status !== 'void' ? 'var(--warning)' : 'var(--text-3)' }}>{i.balance > 0 && i.status !== 'void' ? money(i.balance, true) : '—'}</td>
+                  <td className="r amount" style={{ color: i.balance > 0 && i.status !== 'void' ? 'var(--warning)' : 'var(--text-3)' }}>{i.balance > 0 && i.status !== 'void' ? money(i.balance, true) : '–'}</td>
                   <td><StatusBadge status={i.status} label={i.status === 'pending' ? 'Unpaid' : undefined} /></td>
                   <td onClick={(e) => e.stopPropagation()}><Button size="sm" variant="ghost" icon={<FileDown />} onClick={() => openPdf(`/invoices/${i.id}/pdf`)} aria-label="Download PDF" /></td>
                 </tr>
@@ -244,7 +244,7 @@ export function InvoiceDetail() {
         <table>
           <thead><tr><th>DESCRIPTION</th><th className="r">QTY</th><th className="r">PRICE</th><th className="r">DISCOUNT</th><th className="r">GST</th><th className="r">AMOUNT</th></tr></thead>
           <tbody>{items.map((it: any) => (
-            <tr key={it.id}><td>{it.description}{it.returned_qty > 0 && <span className="faint"> · {it.returned_qty} returned</span>}</td><td className="r">{it.quantity}</td><td className="r">{money(it.unit_price, true)}</td><td className="r">{it.discount ? money(it.discount, true) : '—'}</td><td className="r">{money(it.tax, true)}</td><td className="r" style={{ fontWeight: 700 }}>{money(it.amount, true)}</td></tr>
+            <tr key={it.id}><td>{it.description}{it.returned_qty > 0 && <span className="faint"> · {it.returned_qty} returned</span>}</td><td className="r">{it.quantity}</td><td className="r">{money(it.unit_price, true)}</td><td className="r">{it.discount ? money(it.discount, true) : '–'}</td><td className="r">{money(it.tax, true)}</td><td className="r" style={{ fontWeight: 700 }}>{money(it.amount, true)}</td></tr>
           ))}</tbody>
         </table>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
@@ -282,7 +282,7 @@ export function InvoiceDetail() {
         <div className="muted" style={{ marginTop: 32, fontSize: 11.5, textAlign: 'center' }}>Payments are collected at the gym. This is a computer-generated invoice.</div>
       </div>
       {payments.some((p: any) => p.status === 'voided' && p.void_reason) && (
-        <Alert tone="info">Voided: {payments.filter((p: any) => p.void_reason).map((p: any) => `${p.receipt_number} — ${p.void_reason}`).join('; ')}</Alert>
+        <Alert tone="info">Voided: {payments.filter((p: any) => p.void_reason).map((p: any) => `${p.receipt_number}: ${p.void_reason}`).join('; ')}</Alert>
       )}
     </div>
   );

@@ -9,7 +9,7 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   perm?: string;
-  /** Planned module — shown so the product map is visible, but not linked. */
+  /** Planned module: shown so the product map is visible, but not linked. */
   phase?: number;
 }
 

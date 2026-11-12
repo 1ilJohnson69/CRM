@@ -300,7 +300,7 @@ appRouter.get('/referrals', async (req, res) => {
   const memberId = auth(req).memberId!;
   const [me, referrals] = await Promise.all([
     one(`SELECT referral_code FROM members WHERE id = $1`, [memberId]),
-    // Only what the referrer needs: name, progress and reward — not the friend's contact details.
+    // Only what the referrer needs: name, progress and reward, not the friend's contact details.
     query(`SELECT id, referred_name, status, created_at, joined_at, rewarded_at, reward_points FROM referrals WHERE referrer_member_id = $1 ORDER BY created_at DESC`, [memberId]),
   ]);
   const s = await loyaltySettings(pool, auth(req).orgId);
@@ -313,7 +313,7 @@ appRouter.post('/referrals', async (req, res) => {
     phone: z.string().trim().transform((v) => v.replace(/[\s-]/g, '')).pipe(z.string().regex(/^\+?\d{10,13}$/, 'Enter a valid phone number')),
   }).parse(req.body);
   const recent = await one(`SELECT count(*)::int AS n FROM referrals WHERE referrer_member_id = $1 AND created_at > now() - interval '1 day'`, [auth(req).memberId]);
-  if (recent!.n >= 10) throw conflict('You’ve shared a lot of referrals today — try again tomorrow');
+  if (recent!.n >= 10) throw conflict('You’ve shared a lot of referrals today. Try again tomorrow');
   const result = await tx(async (c) => {
     const referrer = await one(`SELECT m.id, m.branch_id, u.full_name FROM members m JOIN users u ON u.id = m.user_id WHERE m.id = $1`, [auth(req).memberId], c);
     return createReferralLead(c, req, referrer!, { name: b.name, phone: b.phone }, 'app');

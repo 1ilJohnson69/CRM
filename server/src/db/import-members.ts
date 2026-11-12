@@ -246,7 +246,7 @@ async function main() {
   console.log(`Without a phone:        ${fresh.filter((p) => !p.phone).length}`);
   console.log(`With a fingerprint no.: ${fresh.filter((p) => p.biometricId).length}`);
   console.log(`Periods:                ${fresh.reduce((s, p) => s + p.periods.length, 0)}   paid in total ₹${total.toLocaleString('en-IN')}`);
-  console.log(`Plans named:            ${[...plans].map(([k, v]) => `${k} (${v})${known.has(k.toLowerCase()) ? '' : ' new'}`).join(', ') || '—'}`);
+  console.log(`Plans named:            ${[...plans].map(([k, v]) => `${k} (${v})${known.has(k.toLowerCase()) ? '' : ' new'}`).join(', ') || '–'}`);
   if ([...plans.keys()].some((k) => !known.has(k.toLowerCase()))) console.log('                        (a "new" plan is added as archived, for these records only)');
   if (problems.length) {
     console.log(`\n${problems.length} things to look at:`);

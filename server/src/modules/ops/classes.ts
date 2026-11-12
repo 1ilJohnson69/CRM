@@ -318,11 +318,11 @@ classesRouter.post('/sessions/:id/cancel', can('classes.manage'), async (req, re
     for (const a of affected) {
       await notify(c, {
         orgId: auth(req).orgId, recipientId: a.user_id, audience: 'member', type: 'class.cancelled', priority: 'high',
-        title: `${type!.name} cancelled`, body: `Sorry — ${new Date(s.starts_at).toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} is cancelled: ${reason}.`,
+        title: `${type!.name} cancelled`, body: `Sorry, the ${new Date(s.starts_at).toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} class is cancelled: ${reason}.`,
         entityType: 'class_session', entityId: id,
       });
     }
-    await audit(c, req, { action: 'class_session.cancelled', entityType: 'class_session', entityId: id, branchId: s.branch_id, summary: `${type!.name} on ${new Date(s.starts_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} cancelled — ${reason} (${affected.length} members notified)` });
+    await audit(c, req, { action: 'class_session.cancelled', entityType: 'class_session', entityId: id, branchId: s.branch_id, summary: `${type!.name} on ${new Date(s.starts_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} cancelled: ${reason} (${affected.length} members notified)` });
     return affected.length;
   });
   res.json({ notified: n });

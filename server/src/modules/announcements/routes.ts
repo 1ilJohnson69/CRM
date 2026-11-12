@@ -10,8 +10,8 @@ import { uuid } from '../../lib/http.js';
  * Owner announcements to members of the LYFT GO app.
  *
  * Only members whose home branch has the app switched on (Branches → Member app)
- * receive them. Each send writes one member notification per recipient — the
- * app's inbox reads these through /api/me/notifications — and keeps a record of
+ * receive them. Each send writes one member notification per recipient (the
+ * app's inbox reads these through /api/me/notifications) and keeps a record of
  * the announcement itself. Urgent ones are sent at high priority so the app can
  * show them prominently (and push them, once push delivery is connected).
  */

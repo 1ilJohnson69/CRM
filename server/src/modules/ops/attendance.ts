@@ -111,7 +111,7 @@ attendanceRouter.post('/check-in', can('attendance.checkin'), async (req, res) =
     const row = await one(
       `INSERT INTO attendance (organization_id, branch_id, member_id, method, status, reason, recorded_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [auth(req).orgId, branchId, card.id, method, status, status === 'allowed' ? null : status === 'override' ? `${decision.reason} — ${body.override!.reason}` : decision.reason, auth(req).userId],
+      [auth(req).orgId, branchId, card.id, method, status, status === 'allowed' ? null : status === 'override' ? `${decision.reason} (override: ${body.override!.reason})` : decision.reason, auth(req).userId],
       c,
     );
     if (status !== 'denied') await onCheckIn(c, auth(req).orgId, card.id, branchId);

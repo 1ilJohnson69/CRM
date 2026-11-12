@@ -29,7 +29,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (e: any) => void; 
           {data?.map((e) => (
             <button key={e.id} className="search-item" onClick={() => onPick(e)}>
               <span className="fu-ic"><Dumbbell /></span>
-              <span style={{ flex: 1 }}><div className="t">{e.name}</div><div className="s">{CATEGORY_LABEL[e.category]} · {e.muscle_group ?? '—'} · {e.equipment ?? '—'}</div></span>
+              <span style={{ flex: 1 }}><div className="t">{e.name}</div><div className="s">{CATEGORY_LABEL[e.category]} · {e.muscle_group ?? '–'} · {e.equipment ?? '–'}</div></span>
             </button>
           ))}
           {data && !data.length && <Empty title="No exercises match" />}
@@ -118,9 +118,9 @@ export function WorkoutEditor() {
         <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
           <Field label="Plan name" className="full"><input className="input" disabled={!editable} value={head.name} onChange={(e) => { setHead({ ...head, name: e.target.value }); setDirty(true); }} /></Field>
           <Field label="Goal"><input className="input" disabled={!editable} value={head.goal} onChange={(e) => { setHead({ ...head, goal: e.target.value }); setDirty(true); }} /></Field>
-          <Field label="Level"><select className="select" disabled={!editable} value={head.level} onChange={(e) => { setHead({ ...head, level: e.target.value }); setDirty(true); }}><option value="">—</option>{Object.entries(LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+          <Field label="Level"><select className="select" disabled={!editable} value={head.level} onChange={(e) => { setHead({ ...head, level: e.target.value }); setDirty(true); }}><option value="">–</option>{Object.entries(LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="Weeks"><input className="input num" type="number" min={1} max={52} disabled={!editable} value={head.durationWeeks} onChange={(e) => { setHead({ ...head, durationWeeks: e.target.value }); setDirty(true); }} /></Field>
-          <Field label="Trainer"><select className="select" disabled={!editable} value={head.trainerId} onChange={(e) => { setHead({ ...head, trainerId: e.target.value }); setDirty(true); }}><option value="">—</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
+          <Field label="Trainer"><select className="select" disabled={!editable} value={head.trainerId} onChange={(e) => { setHead({ ...head, trainerId: e.target.value }); setDirty(true); }}><option value="">–</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
           {!plan.is_template && <Field label="Starts"><input className="input" type="date" disabled={!editable} value={head.startsOn} onChange={(e) => { setHead({ ...head, startsOn: e.target.value }); setDirty(true); }} /></Field>}
           {!plan.is_template && <Field label="Ends"><input className="input" type="date" disabled={!editable} value={head.endsOn} onChange={(e) => { setHead({ ...head, endsOn: e.target.value }); setDirty(true); }} /></Field>}
           <Field label="Coaching notes" className="full"><textarea className="textarea" style={{ minHeight: 56 }} disabled={!editable} value={head.notes} onChange={(e) => { setHead({ ...head, notes: e.target.value }); setDirty(true); }} placeholder="Progression rules, cues, warm-up…" /></Field>
@@ -130,7 +130,7 @@ export function WorkoutEditor() {
         <div className="grid g-3">
           <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>SESSIONS · LAST 4 WEEKS</span><b className="num" style={{ fontSize: 20 }}>{adherence.recent} <span className="faint" style={{ fontSize: 13 }}>of {plan.days_per_week * 4} planned</span></b><div className="bar-track"><div style={{ width: `${adherence.pct}%` }} /></div></div>
           <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>LAST LOGGED</span><b>{plan.logs[0] ? relative(plan.logs[0].performed_on) : 'Never'}</b><span className="muted" style={{ fontSize: 12 }}>{plan.logs[0]?.day_name ?? ''}</span></div>
-          <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>RUNS</span><b>{date(plan.starts_on)} – {date(plan.ends_on)}</b><span className="muted" style={{ fontSize: 12 }}>{plan.duration_weeks ?? '—'} weeks</span></div>
+          <div className="summary-box"><span className="faint" style={{ fontSize: 11, fontWeight: 700 }}>RUNS</span><b>{date(plan.starts_on)} – {date(plan.ends_on)}</b><span className="muted" style={{ fontSize: 12 }}>{plan.duration_weeks ?? '–'} weeks</span></div>
         </div>
       )}
       {err && <Alert>{err}</Alert>}
@@ -150,7 +150,7 @@ export function WorkoutEditor() {
               <div className="ex-name">{e.name}<small>{e.meta}</small></div>
               <input className="input num" type="number" min={1} max={20} disabled={!editable} value={e.sets} onChange={(ev) => editDays((x) => { x[di].exercises[ei].sets = Number(ev.target.value); return x; })} aria-label="Sets" />
               <input className="input" disabled={!editable} value={e.reps} onChange={(ev) => editDays((x) => { x[di].exercises[ei].reps = ev.target.value; return x; })} aria-label="Reps" />
-              <input className="input" disabled={!editable} value={e.weight} placeholder="—" onChange={(ev) => editDays((x) => { x[di].exercises[ei].weight = ev.target.value; return x; })} aria-label="Weight" />
+              <input className="input" disabled={!editable} value={e.weight} placeholder="–" onChange={(ev) => editDays((x) => { x[di].exercises[ei].weight = ev.target.value; return x; })} aria-label="Weight" />
               <input className="input num" type="number" min={0} max={900} step={15} disabled={!editable} value={e.restSeconds} onChange={(ev) => editDays((x) => { x[di].exercises[ei].restSeconds = ev.target.value === '' ? '' : Number(ev.target.value); return x; })} aria-label="Rest seconds" />
               <input className="input" disabled={!editable} value={e.notes} placeholder="Cue…" onChange={(ev) => editDays((x) => { x[di].exercises[ei].notes = ev.target.value; return x; })} aria-label="Notes" />
               {editable ? (
@@ -171,7 +171,7 @@ export function WorkoutEditor() {
         <Card title="Workout log" icon={<Dumbbell />} sub="Logged by the member in the app, or by a trainer" bodyClass="">
           {!plan.logs.length ? <Empty title="No sessions logged yet" /> : (
             <div className="table-wrap" style={{ marginTop: 6 }}><table className="tbl"><tbody>{plan.logs.map((l: any) => (
-              <tr key={l.id}><td style={{ whiteSpace: 'nowrap' }}>{date(l.performed_on)}</td><td style={{ fontWeight: 700 }}>{l.day_name ?? '—'}</td><td className="muted num">{l.duration_min ? `${l.duration_min} min` : ''}{l.rpe ? ` · RPE ${l.rpe}` : ''}</td>
+              <tr key={l.id}><td style={{ whiteSpace: 'nowrap' }}>{date(l.performed_on)}</td><td style={{ fontWeight: 700 }}>{l.day_name ?? '–'}</td><td className="muted num">{l.duration_min ? `${l.duration_min} min` : ''}{l.rpe ? ` · RPE ${l.rpe}` : ''}</td>
                 <td className="muted">{l.entries?.length ? l.entries.map((e: any) => `${e.exercise} ${e.sets.map((s: any) => `${s.reps}${s.weightKg ? `×${s.weightKg}` : ''}`).join('/')}`).join(' · ') : l.notes ?? ''}</td>
                 <td className="faint">{l.source === 'app' ? 'App' : l.logged_by_name}</td></tr>
             ))}</tbody></table></div>

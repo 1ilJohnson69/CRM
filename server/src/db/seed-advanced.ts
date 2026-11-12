@@ -10,8 +10,8 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
 const shuffle = <T,>(xs: T[]) => [...xs].sort(() => rand() - 0.5);
 
 const TEMPLATES = [
-  ['event_invite', 'Event invitation', 'whatsapp', 'member', null, 'Hi {{first_name}}! {{gym}} {{branch}} is hosting {{event_title}} on {{event_date}}. Spots are limited — register in the LYFT GO app or at the front desk.'],
-  ['promo_offer', 'Promotional offer', 'any', 'any', 'An offer for you — {{gym}}', 'Hi {{first_name}}, use code {{offer_code}} at {{gym}} {{branch}} before {{offer_valid_until}} for a special price on your next plan.'],
+  ['event_invite', 'Event invitation', 'whatsapp', 'member', null, 'Hi {{first_name}}! {{gym}} {{branch}} is hosting {{event_title}} on {{event_date}}. Spots are limited. Register in the LYFT GO app or at the front desk.'],
+  ['promo_offer', 'Promotional offer', 'any', 'any', 'An offer for you · {{gym}}', 'Hi {{first_name}}, use code {{offer_code}} at {{gym}} {{branch}} before {{offer_valid_until}} for a special price on your next plan.'],
   ['class_reminder', 'Class reminder', 'any', 'member', null, 'Hi {{first_name}}, reminder: your class at {{gym}} {{branch}} is coming up. Cancel in the app if you can’t make it.'],
   ['appointment_reminder', 'Appointment reminder', 'any', 'member', null, 'Hi {{first_name}}, a reminder about your appointment at {{gym}} {{branch}}. Call {{branch_phone}} to reschedule.'],
 ] as const;
@@ -20,9 +20,9 @@ const TEMPLATES = [
 const EVENTS: [string, string, string, number, number, number, number | null, number, number | null, number, boolean][] = [
   ['Deadlift Technique Workshop', 'workshop', 'Hinge mechanics, bracing and setup with our head coach. Bring a notebook.', -52, 10, 2, 20, 499, 299, 50, true],
   ['LYFT GO Anniversary 5K', 'special', 'A community run around the neighbourhood, followed by breakfast at the gym.', -40, 6, 3, 150, 0, null, 150, true],
-  ['Nutrition 101 Seminar', 'seminar', 'Protein, carbs and portion sizes for Indian diets — with Q&A.', -24, 18, 1.5, 40, 0, null, 50, true],
+  ['Nutrition 101 Seminar', 'seminar', 'Protein, carbs and portion sizes for Indian diets, with Q&A.', -24, 18, 1.5, 40, 0, null, 50, true],
   ['Summer Shred Challenge · finale', 'challenge', 'Weigh-ins, before/afters and prizes for the 6-week challenge.', -9, 18, 2, 60, 999, 699, 300, false],
-  ['Mobility Masterclass', 'workshop', 'Hips, thoracic spine and shoulders — fix the stiffness that holds back your lifts.', 3, 8, 2, 15, 399, 249, 50, true],
+  ['Mobility Masterclass', 'workshop', 'Hips, thoracic spine and shoulders: fix the stiffness that holds back your lifts.', 3, 8, 2, 15, 399, 249, 50, true],
   ['Navratri Dance Fitness Night', 'special', 'Garba-inspired cardio party. Wear something bright!', 6, 19, 2, 60, 0, null, 100, true],
   ['Strongest Member Competition', 'competition', 'Squat, bench and deadlift totals by weight class. Judges, medals and bragging rights.', 12, 9, 5, 40, 499, 299, 200, false],
   ['Women’s Strength Seminar', 'seminar', 'Training through life stages, with a Q&A on cycles, pregnancy and menopause.', 18, 11, 1.5, 30, 0, null, 50, true],
@@ -126,11 +126,11 @@ export async function seedAdvanced() {
     // --------------------------------------------------------------- campaigns --
     const CAMPAIGNS = [
       { name: 'Diwali offer · 20% off annual plans', type: 'festival_offer', audience: { kind: 'preset', key: 'expired' }, channels: ['whatsapp', 'push'], days: -38,
-        body: 'Hi {{first_name}}, this Diwali come back to {{gym}} with 20% off any annual plan — code {{offer_code}}, valid till {{offer_valid_until}}. Happy Diwali! 🪔', offer: 'DIWALI20', validDays: 14 },
+        body: 'Hi {{first_name}}, this Diwali come back to {{gym}} with 20% off any annual plan with code {{offer_code}}, valid till {{offer_valid_until}}. Happy Diwali! 🪔', offer: 'DIWALI20', validDays: 14 },
       { name: 'Early-bird renewal', type: 'renewal', audience: { kind: 'preset', key: 'expiring' }, channels: ['whatsapp'], days: -21,
         body: 'Hi {{first_name}}, your {{plan}} ends {{expiry_date}}. Renew this week and get 2 extra weeks free with code {{offer_code}}.', offer: 'EARLY2W', validDays: 10 },
       { name: 'Refer-a-friend month', type: 'referral', audience: { kind: 'preset', key: 'active' }, channels: ['push'], days: -55,
-        body: 'Bring a friend to {{gym}} this month — share your code {{referral_code}}. When they join you both earn bonus points!', offer: null, validDays: 0 },
+        body: 'Bring a friend to {{gym}} this month: share your code {{referral_code}}. When they join you both earn bonus points!', offer: null, validDays: 0 },
       { name: 'We miss you · come back', type: 'reactivation', audience: { kind: 'preset', key: 'inactive' }, channels: ['push', 'sms'], days: -12,
         body: 'Hi {{first_name}}, it’s been a while! Book a free session with a coach this week and get back on track.', offer: null, validDays: 0 },
       { name: 'Trial invite · open leads', type: 'lead', audience: { kind: 'leads', stages: ['new', 'contacted', 'interested'] }, channels: ['whatsapp'], days: -6,
@@ -174,7 +174,7 @@ export async function seedAdvanced() {
     }
     await q(
       `INSERT INTO campaigns (organization_id, name, type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, status, scheduled_at, created_by)
-       VALUES ($1,'New Year resolution · 3 months for 2', 'membership_promotion', $2, $3, ARRAY['whatsapp','email','push'], 'New year, new you — {{gym}}',
+       VALUES ($1,'New Year resolution · 3 months for 2', 'membership_promotion', $2, $3, ARRAY['whatsapp','email','push'], 'New year, new you · {{gym}}',
                'Hi {{first_name}}, start the year strong: 3 months for the price of 2 at {{gym}} with code {{offer_code}} (till {{offer_valid_until}}).', 'NY3FOR2', $4, 'scheduled', $5, $6),
               ($1,'Birthday month treat', 'birthday', '{"kind":"preset","key":"birthday_month"}', $3, ARRAY['push'], NULL,
                'Happy birthday month, {{first_name}}! Enjoy a free smoothie at the {{gym}} café this month 🎂', NULL, NULL, 'draft', NULL, $6)`,

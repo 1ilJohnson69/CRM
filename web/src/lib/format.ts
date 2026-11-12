@@ -23,15 +23,15 @@ export const number = (n: number | null | undefined) => new Intl.NumberFormat('e
 const asDate = (d: string) => new Date(d.length === 10 ? `${d}T00:00:00` : d);
 
 export function date(d: string | null | undefined, opts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' }) {
-  if (!d) return '—';
+  if (!d) return '–';
   return asDate(d).toLocaleDateString('en-IN', opts);
 }
 export const dateShort = (d: string | null | undefined) => date(d, { day: '2-digit', month: 'short' });
 export const dateTime = (d: string | null | undefined) =>
-  d ? asDate(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+  d ? asDate(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
 
 export function relative(d: string | null | undefined) {
-  if (!d) return '—';
+  if (!d) return '–';
   const diff = (Date.now() - asDate(d).getTime()) / 1000;
   if (diff < 45) return 'just now';
   if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
@@ -41,7 +41,7 @@ export function relative(d: string | null | undefined) {
 }
 
 export function daysLabel(days: number | null | undefined) {
-  if (days === null || days === undefined) return '—';
+  if (days === null || days === undefined) return '–';
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   if (days === -1) return 'Yesterday';

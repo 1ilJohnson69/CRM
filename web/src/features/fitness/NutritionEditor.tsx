@@ -52,7 +52,7 @@ export function TargetRow({ label, actual, target, unit }: { label: string; actu
     <div className="target-row">
       <span className="muted">{label}</span>
       <div className="track"><div style={{ width: `${Math.min(100, pct * 100)}%`, background: color }} /></div>
-      <span className="num" style={{ textAlign: 'right' }}><b>{Math.round(actual)}</b><span className="faint"> / {target ?? '—'} {unit}</span></span>
+      <span className="num" style={{ textAlign: 'right' }}><b>{Math.round(actual)}</b><span className="faint"> / {target ?? '–'} {unit}</span></span>
     </div>
   );
 }
@@ -124,8 +124,8 @@ export function NutritionEditor() {
           <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
             <Field label="Plan name" className="full"><input className="input" disabled={!editable} value={head.name} onChange={setH('name')} /></Field>
             <Field label="Goal"><input className="input" disabled={!editable} value={head.goal} onChange={setH('goal')} /></Field>
-            <Field label="Diet"><select className="select" disabled={!editable} value={head.dietType} onChange={setH('dietType')}><option value="">—</option>{Object.entries(DIET_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-            <Field label="Nutritionist"><select className="select" disabled={!editable} value={head.nutritionistId} onChange={setH('nutritionistId')}><option value="">—</option>{staff?.filter((s) => s.role_key === 'nutritionist').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
+            <Field label="Diet"><select className="select" disabled={!editable} value={head.dietType} onChange={setH('dietType')}><option value="">–</option>{Object.entries(DIET_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+            <Field label="Nutritionist"><select className="select" disabled={!editable} value={head.nutritionistId} onChange={setH('nutritionistId')}><option value="">–</option>{staff?.filter((s) => s.role_key === 'nutritionist').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></Field>
             <Field label="Water (L/day)"><input className="input num" type="number" step="0.5" disabled={!editable} value={head.waterL} onChange={setH('waterL')} /></Field>
             <Field label="Calories"><input className="input num" type="number" disabled={!editable} value={head.calorieTarget} onChange={setH('calorieTarget')} /></Field>
             <Field label="Protein (g)"><input className="input num" type="number" disabled={!editable} value={head.proteinG} onChange={setH('proteinG')} /></Field>

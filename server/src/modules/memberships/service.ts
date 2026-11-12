@@ -20,7 +20,7 @@ export interface SaleInput {
 
 /**
  * Sells a membership: decides start date and kind, raises the invoice and,
- * if a payment was collected at the desk, records it — all in one transaction.
+ * if a payment was collected at the desk, records it, all in one transaction.
  */
 export async function sellMembership(c: PoolClient, req: Request, memberId: string, input: SaleInput) {
   const orgId = req.auth!.orgId;
@@ -233,7 +233,7 @@ export async function extendMembership(c: PoolClient, req: Request, id: string, 
     entityType: 'membership',
     entityId: id,
     branchId: ms.branch_id,
-    summary: `${ms.member_name}'s ${ms.plan_name} extended by ${days} days — ${reason}`,
+    summary: `${ms.member_name}'s ${ms.plan_name} extended by ${days} days: ${reason}`,
     before: { end_date: ms.end_date },
     after: { end_date: newEnd, reason },
   });
@@ -258,7 +258,7 @@ export async function cancelMembership(c: PoolClient, req: Request, id: string, 
     entityType: 'membership',
     entityId: id,
     branchId: ms.branch_id,
-    summary: `${ms.member_name}'s ${ms.plan_name} cancelled — ${reason}`,
+    summary: `${ms.member_name}'s ${ms.plan_name} cancelled: ${reason}`,
     before: { status: ms.status },
     after: { status: 'cancelled', reason },
   });

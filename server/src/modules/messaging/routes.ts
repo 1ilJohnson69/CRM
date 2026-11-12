@@ -9,7 +9,7 @@ import { CHANNELS, channelStatus, dispatchOutbox, enqueueMessage, PLACEHOLDERS }
 
 export const messagingRouter = Router();
 
-/** Channel status only — gateway URLs and tokens never leave the server. */
+/** Channel status only: gateway URLs and tokens never leave the server. */
 messagingRouter.get('/integrations', can('communications.log'), async (req, res) => {
   const org = await one(`SELECT messaging_settings FROM organizations WHERE id = $1`, [auth(req).orgId]);
   const stats = await query(
@@ -52,7 +52,7 @@ messagingRouter.post('/test', can('automations.manage'), async (req, res) => {
 
 // ------------------------------------------------------------------ outbox ----
 
-/** Messages waiting to go out — for channels without a gateway staff send these by hand. */
+/** Messages waiting to go out: for channels without a gateway staff send these by hand. */
 messagingRouter.get('/outbox', can('communications.log'), async (req, res) => {
   const q = paginationSchema.extend({ channel: z.enum(['whatsapp', 'sms', 'email']).optional(), status: z.enum(['queued', 'failed']).default('queued') }).parse(req.query);
   const params: unknown[] = [auth(req).orgId, branchScope(req), q.status];

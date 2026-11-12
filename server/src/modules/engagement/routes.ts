@@ -224,7 +224,7 @@ export async function createReferralLead(c: any, req: any, referrer: { id: strin
   await c.query(
     `INSERT INTO follow_ups (organization_id, branch_id, lead_id, type, purpose, due_at, notes, auto_generated, created_by)
      VALUES ($1,$2,$3,'call','sales', now() + interval '1 hour', $4, true, $5)`,
-    [orgId, referrer.branch_id, lead.id, `Referral from ${referrer.full_name} — mention them on the call`, source === 'crm' ? req.auth.userId : null],
+    [orgId, referrer.branch_id, lead.id, `Referral from ${referrer.full_name}: mention them on the call`, source === 'crm' ? req.auth.userId : null],
   );
   const referral = await createReferral(c, req, { referrerMemberId: referrer.id, branchId: referrer.branch_id, name: b.name, phone: b.phone, leadId: lead.id, source });
   await notify(c, {
@@ -262,7 +262,7 @@ referralsRouter.post('/:id/reject', can('referrals.manage'), async (req, res) =>
   await tx(async (c) => {
     const r = await one(`SELECT * FROM referrals WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [id, auth(req).orgId], c);
     if (!r || !auth(req).branchIds.includes(r.branch_id)) throw notFound('Referral');
-    if (r.status === 'rewarded') throw conflict('Rewarded referrals can’t be rejected — adjust points instead');
+    if (r.status === 'rewarded') throw conflict('Rewarded referrals can’t be rejected. Adjust points instead');
     await c.query(`UPDATE referrals SET status = 'rejected', rejected_reason = $2, updated_at = now() WHERE id = $1`, [id, reason]);
     await audit(c, req, { action: 'referral.rejected', entityType: 'referral', entityId: id, branchId: r.branch_id, summary: `Referral of ${r.referred_name} rejected: ${reason}` });
   });

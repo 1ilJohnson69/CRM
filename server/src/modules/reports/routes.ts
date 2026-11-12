@@ -58,7 +58,7 @@ const inRange = (col: string) => `${col} >= $3::date AND ${col} < $4::date + 1`;
 
 reportsRouter.get('/revenue', can('reports.read'), async (req, res) => {
   const r = range(req);
-  // Payments split across invoice lines by share, refunds netted — same rules as the dashboard.
+  // Payments split across invoice lines by share, refunds netted, the same rules as the dashboard.
   const alloc = `
     SELECT p.paid_at AS at, p.branch_id, p.method, p.collected_by, ii.item_type,
            p.amount * (ii.amount / NULLIF((SELECT sum(x.amount) FROM invoice_items x WHERE x.invoice_id = p.invoice_id), 0)) AS amount

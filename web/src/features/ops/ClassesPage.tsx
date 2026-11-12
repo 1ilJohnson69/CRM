@@ -42,7 +42,7 @@ export function SessionDrawer({ id, onClose }: { id: string; onClose: () => void
   const err = (e: unknown) => toast('error', e instanceof ApiError ? e.message : 'Failed');
   const book = useMutation({
     mutationFn: (v: { memberId: string; override?: boolean }) => api.post<any>(`/classes/sessions/${id}/bookings`, v),
-    onSuccess: (r) => { refresh(); setAdding(null); setNotEligible(null); toast('success', r.booking.status === 'waitlisted' ? 'Class is full — added to waitlist' : 'Booked'); },
+    onSuccess: (r) => { refresh(); setAdding(null); setNotEligible(null); toast('success', r.booking.status === 'waitlisted' ? 'Class is full: added to the waitlist' : 'Booked'); },
     onError: (e) => (e instanceof ApiError && e.code === 'not_eligible' ? setNotEligible(e.message) : err(e)),
   });
   const mark = useMutation({ mutationFn: (v: { id: string; status: string }) => api.post(`/classes/bookings/${v.id}/attendance`, { status: v.status }), onSuccess: refresh, onError: err });
@@ -65,7 +65,7 @@ export function SessionDrawer({ id, onClose }: { id: string; onClose: () => void
       footer={s && s.status === 'scheduled' && can('classes.manage') && <Button variant="ghost" icon={<Ban />} onClick={() => setCancelling(true)}>Cancel class</Button>}>
       {!s ? <Skeleton h={300} /> : (
         <div className="stack">
-          {s.status === 'cancelled' && <div className="alert">Cancelled — {s.cancel_reason}</div>}
+          {s.status === 'cancelled' && <div className="alert">Cancelled: {s.cancel_reason}</div>}
           <div className="stat-strip">
             <div><div className="k">Booked</div><div className="v">{s.booked}/{s.capacity}</div></div>
             <div><div className="k">Waitlist</div><div className="v">{s.waitlisted}</div></div>
@@ -74,7 +74,7 @@ export function SessionDrawer({ id, onClose }: { id: string; onClose: () => void
           {s.status === 'scheduled' && can('classes.book') && new Date(s.starts_at).getTime() > Date.now() - 15 * 60_000 && (
             <div className="stack" style={{ gap: 8 }}>
               <Field label="Add a member"><MemberPicker value={adding} onChange={(m) => { setAdding(m); setNotEligible(null); }} /></Field>
-              {notEligible && <Alert tone="warning">{notEligible}{can('classes.manage') ? ' — you can override as a manager.' : ''}</Alert>}
+              {notEligible && <Alert tone="warning">{notEligible}{can('classes.manage') ? ' (you can override as a manager)' : ''}</Alert>}
               {adding && (
                 <div className="row">
                   <Button variant="primary" icon={<UserPlus />} loading={book.isPending} onClick={() => book.mutate({ memberId: adding.id })}>{s.booked >= s.capacity ? 'Add to waitlist' : 'Book'}</Button>
@@ -154,7 +154,7 @@ export function BookClassDialog({ memberId, memberName, onClose }: { memberId: s
                 <div className="fu-row">
                   <span className="num" style={{ width: 64, fontWeight: 700 }}>{timeLabel(s.starts_at)}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <b>{s.class_name}</b> <span className="faint">· {s.trainer_name ?? '—'}</span>
+                    <b>{s.class_name}</b> <span className="faint">· {s.trainer_name ?? '–'}</span>
                     <div style={{ marginTop: 4 }}><CapacityBar booked={s.booked} capacity={s.capacity} /></div>
                     {error?.id === s.id && <div className="err" style={{ color: 'var(--danger)', fontSize: 12, marginTop: 4 }}>{error?.msg}</div>}
                   </div>
@@ -220,7 +220,7 @@ function Timetable({ onOpen }: { onOpen: (id: string) => void }) {
                   <button key={s.id} className={`class-chip ${s.status}`} onClick={() => onOpen(s.id)}>
                     <div className="row between"><span className="num" style={{ fontWeight: 800, fontSize: 12 }}>{timeLabel(s.starts_at)}</span>{s.waitlisted > 0 && <span className="badge warning" style={{ height: 18 }}>+{s.waitlisted}</span>}</div>
                     <div className="cc-name">{s.class_name}</div>
-                    <div className="cc-meta">{s.trainer_name ?? '—'}</div>
+                    <div className="cc-meta">{s.trainer_name ?? '–'}</div>
                     <div className="row between" style={{ marginTop: 6, gap: 6 }}>
                       <div style={{ flex: 1 }}><CapacityBar booked={s.booked} capacity={s.capacity} /></div>
                       <span className="num faint" style={{ fontSize: 11 }}>{s.booked}/{s.capacity}</span>
@@ -279,7 +279,7 @@ function ScheduleDialog({ schedule, onClose }: { schedule?: any; onClose: () => 
           <Field label="Duration (min)"><input className="input num" type="number" value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: Number(e.target.value) })} /></Field>
           <Field label="Capacity"><input className="input num" type="number" value={f.capacity} onChange={(e) => setF({ ...f, capacity: Number(e.target.value) })} /></Field>
           <Field label="Trainer"><select className="select" value={f.trainerId} onChange={(e) => setF({ ...f, trainerId: e.target.value })}>
-            <option value="">—</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+            <option value="">–</option>{staff?.filter((s) => s.role_key === 'trainer').map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
           </select></Field>
           <Field label="Room"><input className="input" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="Studio A" /></Field>
           <Field label="Ends on" hint="Optional"><input className="input" type="date" value={f.endsOn} onChange={(e) => setF({ ...f, endsOn: e.target.value })} /></Field>
@@ -306,7 +306,7 @@ function Schedules() {
                 <td style={{ fontWeight: 700 }}>{s.class_name}</td>
                 <td><div className="chips">{[1, 2, 3, 4, 5, 6, 0].filter((d) => s.weekdays.includes(d)).map((d) => <span key={d} className="badge neutral">{WEEKDAYS[d]}</span>)}</div></td>
                 <td className="num">{s.start_hhmm} · {s.duration_min}m</td>
-                <td className="muted">{s.trainer_name ?? '—'}</td>
+                <td className="muted">{s.trainer_name ?? '–'}</td>
                 <td className="r num">{s.capacity}</td>
                 <td className="muted hide-sm">{s.branch_name}</td>
                 <td>{s.is_active ? <span className="badge success">Active</span> : <span className="badge neutral">Paused</span>}</td>

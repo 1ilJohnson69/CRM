@@ -17,7 +17,7 @@ const TILES: [string, string, string, boolean][] = [
 ];
 
 function Tile({ label, unit, latest, first, betterDown }: { label: string; unit: string; latest: any; first: any; betterDown: boolean }) {
-  if (latest == null) return <div className="metric-tile"><div className="k">{label}</div><div className="v faint">—</div></div>;
+  if (latest == null) return <div className="metric-tile"><div className="k">{label}</div><div className="v faint">–</div></div>;
   const d = first != null ? Math.round((Number(latest) - Number(first)) * 10) / 10 : 0;
   const tone = !d ? 'flat' : (betterDown ? d < 0 : d > 0) ? 'good' : 'bad';
   return (
@@ -112,11 +112,11 @@ export function FitnessTab({ m }: { m: any }) {
         <Card title="Goal & coaching" icon={<Target />} actions={['assessments.manage', 'workouts.manage', 'nutrition.manage'].some((x) => can(x)) && <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setProfile(true)} aria-label="Edit" />}>
           {!p ? <Empty title="No fitness profile yet">Set a goal and assign a coach.</Empty> : (
             <dl className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-              <dt>Goal</dt><dd>{GOAL_LABEL[p.primary_goal] ?? '—'}{p.target_weight_kg ? ` · target ${p.target_weight_kg} kg` : ''}</dd>
-              <dt>Level</dt><dd>{LEVEL_LABEL[p.experience_level] ?? '—'}{p.training_days_per_week ? ` · ${p.training_days_per_week} days/week` : ''}</dd>
-              <dt>Diet</dt><dd>{DIET_LABEL[p.dietary_preference] ?? '—'}</dd>
-              <dt>Trainer</dt><dd>{p.trainer_name ?? '—'}</dd>
-              <dt>Nutritionist</dt><dd>{p.nutritionist_name ?? '—'}</dd>
+              <dt>Goal</dt><dd>{GOAL_LABEL[p.primary_goal] ?? '–'}{p.target_weight_kg ? ` · target ${p.target_weight_kg} kg` : ''}</dd>
+              <dt>Level</dt><dd>{LEVEL_LABEL[p.experience_level] ?? '–'}{p.training_days_per_week ? ` · ${p.training_days_per_week} days/week` : ''}</dd>
+              <dt>Diet</dt><dd>{DIET_LABEL[p.dietary_preference] ?? '–'}</dd>
+              <dt>Trainer</dt><dd>{p.trainer_name ?? '–'}</dd>
+              <dt>Nutritionist</dt><dd>{p.nutritionist_name ?? '–'}</dd>
               {p.injuries && <><dt>Limitations</dt><dd style={{ color: 'var(--warning)' }}>{p.injuries}</dd></>}
               {p.medical_notes && <><dt>Medical</dt><dd>{p.medical_notes}</dd></>}
             </dl>
@@ -138,8 +138,8 @@ export function FitnessTab({ m }: { m: any }) {
             <tbody>{data.assessments.map((a: any) => (
               <tr key={a.id}>
                 <td className="muted" style={{ whiteSpace: 'nowrap' }}>{date(a.assessed_on)}</td>
-                {['weight_kg', 'body_fat_pct', 'bmi', 'muscle_mass_kg', 'waist_cm', 'hips_cm', 'pushups', 'plank_seconds'].map((k) => <td key={k} className="r num">{a[k] ?? '—'}</td>)}
-                <td className="muted">{a.assessed_by_name ?? '—'}</td>
+                {['weight_kg', 'body_fat_pct', 'bmi', 'muscle_mass_kg', 'waist_cm', 'hips_cm', 'pushups', 'plank_seconds'].map((k) => <td key={k} className="r num">{a[k] ?? '–'}</td>)}
+                <td className="muted">{a.assessed_by_name ?? '–'}</td>
                 {can('assessments.manage') && <td><Button size="sm" variant="ghost" icon={<Pencil />} aria-label="Correct" onClick={() => setEditing(a)} /></td>}
               </tr>
             ))}</tbody>

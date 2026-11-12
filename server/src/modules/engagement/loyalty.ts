@@ -85,7 +85,7 @@ export async function onPaymentRecorded(c: PoolClient, req: Request, invoice: an
     for (const ms of memberships.filter((m) => m.kind === 'renewal')) {
       await postPoints(c, {
         orgId, memberId: invoice.member_id, branchId: invoice.branch_id, reason: 'renewal', points: s.renewalPoints,
-        sourceKey: `membership:${ms.id}`, description: 'Renewal bonus — thanks for staying with us', invoiceId: invoice.id, createdBy: req.auth!.userId,
+        sourceKey: `membership:${ms.id}`, description: 'Renewal bonus: thanks for staying with us', invoiceId: invoice.id, createdBy: req.auth!.userId,
       });
     }
   }
@@ -204,11 +204,11 @@ export async function rewardReferral(c: PoolClient, req: Request, referralId: st
   const r = await one(`SELECT * FROM referrals WHERE id = $1 AND organization_id = $2 FOR UPDATE`, [referralId, req.auth!.orgId], c);
   if (!r) throw notFound('Referral');
   if (r.status === 'rewarded') throw conflict('This referral has already been rewarded');
-  if (r.status !== 'verified') throw conflict('Verify the referral first — the referred member must have joined and paid');
+  if (r.status !== 'verified') throw conflict('Verify the referral first: the referred member must have joined and paid');
   const s = await loyaltySettings(c, req.auth!.orgId);
   await postPoints(c, {
     orgId: r.organization_id, memberId: r.referrer_member_id, branchId: r.branch_id, reason: 'referral', points: s.referralPoints,
-    sourceKey: `referral:${r.id}`, description: `Referral reward — ${r.referred_name} joined`, createdBy: req.auth!.userId,
+    sourceKey: `referral:${r.id}`, description: `Referral reward: ${r.referred_name} joined`, createdBy: req.auth!.userId,
   });
   if (r.referred_member_id && s.refereePoints) {
     await postPoints(c, {
