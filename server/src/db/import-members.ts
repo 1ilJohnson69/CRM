@@ -43,7 +43,8 @@ const ALIASES: Record<string, string[]> = {
   paid_on: ['paymentdate', 'paiddate', 'paidon', 'receiptdate', 'billdate', 'invoicedate'],
   method: ['paymentmode', 'mode', 'paymentmethod', 'paymenttype', 'paidby'],
   receipt: ['receiptno', 'receiptnumber', 'invoiceno', 'invoicenumber', 'billno'],
-  address: ['address', 'residentialaddress', 'area', 'location'],
+  address: ['address', 'residentialaddress', 'area'],
+  source: ['lsourname', 'source', 'leadsource', 'sourcename', 'howdidyouhear'],
   notes: ['remarks', 'notes', 'note', 'comments', 'comment'],
 };
 
@@ -85,6 +86,19 @@ function parseDate(raw: string) {
   if (/^\d{5}(\.\d+)?$/.test(s)) return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86_400_000).toISOString().slice(0, 10); // an Excel day number
   return null;
 }
+/** Reads the export: CSV, or the web-page table YoActiv saves with an .xls name. */
+function readTable(file: string): string[][] {
+  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  if (!/^\s*</.test(text) && !/<table/i.test(text.slice(0, 2000))) return parseCsv(text);
+  const decode = (h: string) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return [...text.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => decode(c[1])));
+}
+
+/** YoActiv marks a second profile on the same phone or email with "~1", "~2"…: the value without it. */
+const unsuffix = (v: string) => v.replace(/~\d+\s*$/, '').trim();
+
 function parsePhone(raw: string) {
   const d = raw.replace(/\D/g, '');
   if (d.length === 10 && /^[6-9]/.test(d)) return `+91${d}`;
@@ -106,7 +120,7 @@ const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 
 interface Person {
   row: number; legacyId: string | null; biometricId: string | null; name: string; phone: string | null; email: string | null;
-  gender: 'male' | 'female' | 'other' | null; dob: string | null; address: string | null; joinedOn: string | null; notes: string[];
+  gender: 'male' | 'female' | 'other' | null; dob: string | null; address: string | null; joinedOn: string | null; notes: string[]; source: string | null;
   periods: PeriodInput[];
 }
 
@@ -123,12 +137,14 @@ async function main() {
     throw new Error(`No branch "${BRANCH}". Branches: ${all.map((b) => `${b.name} (${b.code})`).join(', ')}`);
   }
 
-  const table = parseCsv(fs.readFileSync(FILE, 'utf8').replace(/^﻿/, ''));
+  const table = readTable(FILE);
   const headings = table[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
   const col: Record<string, number> = {};
   for (const [field, names] of Object.entries(ALIASES)) {
-    const i = headings.findIndex((h, j) => names.includes(h) && !Object.values(col).includes(j));
-    if (i >= 0) col[field] = i;
+    for (const name of names) {
+      const i = headings.findIndex((h, j) => h === name && !Object.values(col).includes(j));
+      if (i >= 0) { col[field] = i; break; }
+    }
   }
   const dataRows = table.slice(1).filter((r) => r.some((c) => c.trim()));
   console.log(`\n${path.basename(FILE)} → ${branch.name}  (${dataRows.length} rows)`);
@@ -150,14 +166,18 @@ async function main() {
     const get = (f: string) => (col[f] === undefined ? '' : String(r[col[f]] ?? '').trim());
     const name = [get('name'), get('last_name')].filter(Boolean).join(' ').replace(/\s+/g, ' ');
     if (!name) { problems.push(`row ${rowNo}: no name, skipped`); continue; }
-    const rawPhone = get('phone');
+    const rawPhone = unsuffix(get('phone'));
     let phone = parsePhone(rawPhone);
     if (rawPhone && !phone) problems.push(`row ${rowNo} (${name}): "${rawPhone}" isn't a mobile number; imported without it (kept in notes)`);
-    const legacyId = get('legacy_id') || null;
+    const legacyId = get('legacy_id') || (col.legacy_id === undefined ? get('biometric_id') || null : null);
 
     // The same person again: same old ID, or same phone and name. A different name on a phone
     // already used (family members often share one) is a different person, imported without it.
     let p = (legacyId && byId.get(legacyId)) || (phone && byPhoneName.get(`${phone}|${nameKey(name)}`)) || null;
+    if (p && get('biometric_id') && p.biometricId && get('biometric_id') !== p.biometricId) {
+      problems.push(`row ${rowNo} (${name}): same name and phone as row ${p.row}, merged into one member; their second fingerprint no. ${get('biometric_id')} is kept in notes`);
+      p.notes.push(`Also enrolled as fingerprint no. ${get('biometric_id')}`);
+    }
     if (!p) {
       const notes = [get('notes')];
       if (rawPhone && !phone) notes.push(`Phone in the previous software: ${rawPhone}`);
@@ -168,11 +188,12 @@ async function main() {
       }
       const pin = get('biometric_id') || (PIN_FROM_ID ? legacyId?.replace(/^\D+/, '') || null : null);
       p = {
-        row: rowNo, legacyId, biometricId: pin, name, phone, email: get('email') || null, gender: GENDER(get('gender')), dob: parseDate(get('dob')),
+        row: rowNo, legacyId, biometricId: pin, name, phone, email: unsuffix(get('email')).toLowerCase() || null, source: get('source') || null, gender: GENDER(get('gender')), dob: parseDate(get('dob')),
         address: get('address') || null, joinedOn: parseDate(get('joined_on')), notes: notes.filter(Boolean), periods: [],
       };
       if (get('dob') && !p.dob) problems.push(`row ${rowNo} (${name}): birthday "${get('dob')}" not understood; left empty`);
-      if (p.dob && p.dob > new Date().toISOString().slice(0, 10)) { problems.push(`row ${rowNo} (${name}): birthday ${p.dob} is in the future; left empty`); p.dob = null; }
+      if (p.dob && p.dob > new Date(Date.now() - 5 * 365.25 * 86_400_000).toISOString().slice(0, 10)) { problems.push(`row ${rowNo} (${name}): birthday ${p.dob} can't be right (under 5 years old); left empty`); p.dob = null; }
+      if (p.email && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(p.email)) { problems.push(`row ${rowNo} (${name}): "${p.email}" isn't an email address; left empty`); p.email = null; }
       people.push(p);
       if (legacyId) byId.set(legacyId, p);
       if (phone) { byPhoneName.set(`${phone}|${nameKey(name)}`, p); phoneOwner.set(phone, p); }
@@ -204,6 +225,7 @@ async function main() {
     [org.id]);
   const staffPhones = new Set((await query(`SELECT right(regexp_replace(phone, '\\D', '', 'g'), 10) AS ten FROM users WHERE organization_id = $1 AND kind = 'staff' AND phone IS NOT NULL`, [org.id])).map((r) => r.ten));
   const pins = new Set(existing.filter((e) => e.branch_id === branch.id && e.biometric_id).map((e) => e.biometric_id));
+  const emails = new Map<string, string>((await query(`SELECT lower(email) AS e, full_name FROM users WHERE organization_id = $1 AND email IS NOT NULL`, [org.id])).map((r) => [r.e, r.full_name]));
   const fresh: Person[] = [];
   let here = 0;
   for (const p of people) {
@@ -225,6 +247,12 @@ async function main() {
       p.biometricId = null;
     }
     if (p.biometricId) pins.add(p.biometricId);
+    if (p.email && emails.has(p.email)) {
+      problems.push(`row ${p.row} (${p.name}): ${p.email} is already ${emails.get(p.email)}'s email; imported without it (kept in notes)`);
+      p.notes.push(`Email ${p.email} (shared with ${emails.get(p.email)})`);
+      p.email = null;
+    }
+    if (p.email) emails.set(p.email, p.name);
     fresh.push(p);
   }
 
@@ -267,7 +295,7 @@ async function main() {
     for (const p of fresh) {
       const r = await insertMemberRecord(c, org.id, {
         branchId: branch.id, fullName: p.name, phone: p.phone, email: p.email, gender: p.gender, dob: p.dob, address: p.address,
-        notes: p.notes.join(' · ') || null, joinDate: p.joinedOn, source: 'Previous software', legacyId: p.legacyId, biometricId: p.biometricId,
+        notes: p.notes.join(' · ') || null, joinDate: p.joinedOn, source: p.source ?? 'Previous software', legacyId: p.legacyId, biometricId: p.biometricId,
       }, p.periods);
       periods += r.periods;
       payments += r.payments;
