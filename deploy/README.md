@@ -19,6 +19,13 @@ app, and plain HTTP only for `/iclock`.
 1. **Supabase**: an empty database (no other app's tables in `public`). In its SQL editor, once:
    `ALTER DATABASE postgres SET timezone TO 'Asia/Kolkata';` (its connection pooler can ignore the server's
    startup time zone). Download its CA certificate (Project Settings → Database → SSL configuration).
+   **Done for `lyft-go-vizag` (ref `croxadcwlvccddptqxnw`) on 15 Nov 2026**: the old Next.js Console's schema and
+   test logins were cleared (the user's go-ahead), the time zone set, and every migration applied through the
+   session pooler (it accepts the pool's startup time zone too). Supabase also serves `public` through its web API
+   to anyone with the project's public key, as the roles `anon` and `authenticated`: migration `014` gives them
+   nothing, now and for tables added later (checked: every table answers 401, the API lists nothing). A leftover
+   `staff-admin` Edge Function from that Console is still deployed; it needs a `staff` table the CRM doesn't have,
+   so it refuses every call.
 2. **Server**: `deploy/provision.sh ubuntu@<ip> crm.<domain> <email>` (Node 22, Caddy, the `lyftgo` user, firewall,
    automatic security updates).
 3. **Settings**: copy the CA certificate to `/etc/lyftgo/supabase-ca.crt` and write `/etc/lyftgo/crm.env` from
