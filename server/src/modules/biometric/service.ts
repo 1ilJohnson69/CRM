@@ -21,6 +21,8 @@ import { entryDecision, memberCard } from '../ops/attendance.js';
 
 export const REPEAT_MINUTES = 3;
 const VISIT_WINDOW_HOURS = 12;
+/** A punch older than this on arrival is history from the scanner's memory, not someone at the door now. */
+const LATE_HOURS = 6;
 
 export interface Device {
   id: string;
@@ -91,6 +93,22 @@ export async function applyPunch(c: PoolClient, d: Device, punch: { id: string; 
     if (!open) return set('duplicate', member.id, null);
     await c.query(`UPDATE attendance SET checked_out_at = $2, checkout_method = 'biometric' WHERE id = $1`, [open.id, at]);
     return set('check_out', member.id, open.id);
+  }
+
+  // From the scanner's memory: it uploads everything it holds the first time it reaches the CRM (months of punches
+  // from the previous software's days) and whatever it stored while offline. Judged by the membership on that day,
+  // not today's, and it earns no loyalty points: those start with live check-ins.
+  if (Date.now() - at.getTime() > LATE_HOURS * 3_600_000) {
+    const covered = await one(
+      `SELECT 1 FROM memberships WHERE member_id = $1 AND status <> 'cancelled'
+          AND $2::timestamptz::date BETWEEN start_date AND end_date LIMIT 1`, [member.id, at], c);
+    const old = await one(
+      `INSERT INTO attendance (organization_id, branch_id, member_id, checked_in_at, method, status, reason, device, device_id)
+       VALUES ($1,$2,$3,$4,'biometric',$5,$6,$7,$8) RETURNING id`,
+      [d.organization_id, d.branch_id, member.id, at, covered ? 'allowed' : 'denied', covered ? null : 'No membership that day (from the scanner\'s memory)', d.name, d.id],
+      c,
+    );
+    return set(covered ? 'check_in' : 'denied', member.id, old!.id);
   }
 
   const card = await memberCard(d.organization_id, member.id);

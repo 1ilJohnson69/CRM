@@ -104,13 +104,19 @@ cd server && npm run import:yoactiv -- --branch Marripalem --members "Export Mem
 
 ## The branches' fingerprint scanners
 
-Seen on 15 Nov 2026 (photos of one branch's device): an **eSSL** terminal on a network cable, **Cloud Server
-Setting: Server Mode ADMS, domain name on, server `http://biometric.yoactiv.c…`, no proxy**. It pushes every punch
+Seen on 15 Nov 2026: **Marripalem's** is an **eSSL X2008** (serial **CUB7251900946**, platform ZMM200_TFT, Finger
+VX10.0) on a network cable, **Cloud Server Setting: Server Mode ADMS, domain name on, server
+`http://biometric.yoactiv.c…`, no proxy**. Simhachalam's photos are still to come. It pushes every punch
 straight to YoActiv, so it switches to the CRM by adding it as a `push` scanner (its serial number) and changing that
 address to the CRM's `/iclock`. The address is plain `http://`: the hosted CRM must answer `/iclock` over HTTP (or
 the firmware must take HTTPS); test before switch-over day. Its Wiegand and serial (RS485) settings are for door
 hardware and stay as they are. Fingerprints stay on the device: user IDs are the `Attendance_Id`s the import stores
-as `biometric_id`.
+as `biometric_id`. The practice copy took its punches end to end (registered by serial, handshake, ATTLOG: a running
+member checked in, an ended one denied, an unknown number held for linking).
+- **The first time a scanner reaches the CRM it uploads its whole memory** (`ATTLOGStamp=0`): months of punches from
+  YoActiv's days. A punch more than `LATE_HOURS` (6) old on arrival is judged by the membership **on that day** and earns
+  no loyalty points (`applyPunch`); judged by today's status, a lapsed member's old visits came out "denied" and
+  every old visit fired the loyalty milestones. Punches stored while the scanner was offline take the same path.
 
 ## Verify
 
