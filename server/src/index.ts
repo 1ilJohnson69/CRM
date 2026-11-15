@@ -1,4 +1,7 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -39,7 +42,9 @@ import { reportsRouter } from './modules/reports/routes.js';
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'blob:'] } },
+}));
 app.use(cors({ origin: config.corsOrigin }));
 // Fingerprint scanners (ZKTeco / eSSL push protocol) talk plain text at /iclock, outside /api.
 app.use('/iclock', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }), iclockRouter);
@@ -97,6 +102,15 @@ app.use('/api', staff);
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: { code: 'not_found', message: 'Endpoint not found' } });
 });
+
+// In production the server also serves the built web app, so the CRM is one address (web/dist from `npm run build`).
+const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
+if (fs.existsSync(path.join(webDist, 'index.html'))) {
+  app.use(express.static(webDist, { index: false, maxAge: '7d', immutable: true, setHeaders: (res, file) => {
+    if (file.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+  } }));
+  app.get(/^\/(?!api\/|iclock\/).*/, (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(webDist, 'index.html')); });
+}
 app.use(errorHandler);
 
 await migrate();

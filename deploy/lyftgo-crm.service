@@ -1,0 +1,22 @@
+# systemd unit for the CRM's Node server (setup-server.sh installs it as /etc/systemd/system/lyftgo-crm.service).
+[Unit]
+Description=LYFT GO CRM
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lyftgo
+Group=lyftgo
+WorkingDirectory=/srv/lyftgo-crm/server
+EnvironmentFile=/etc/lyftgo/crm.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=3
+# the server applies new database migrations itself on start
+TimeoutStartSec=120
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/srv/lyftgo-crm/uploads
+
+[Install]
+WantedBy=multi-user.target

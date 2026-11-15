@@ -1,0 +1,22 @@
+# LYFT GO CRM on the server. setup-server.sh writes /etc/caddy/Caddyfile from this, with the domain filled in.
+# Caddy fetches and renews the HTTPS certificate itself.
+{
+	email __ACME_EMAIL__
+}
+
+# The CRM (web app + API) over HTTPS.
+__DOMAIN__ {
+	encode gzip
+	reverse_proxy 127.0.0.1:4000
+}
+
+# Plain http:// on port 80: only the fingerprint scanners use it. eSSL/ZKTeco scanners push punches (ADMS) to
+# /iclock over http and can't do TLS, so /iclock is served as is; everything else is sent to https.
+http://__DOMAIN__ {
+	handle /iclock/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}

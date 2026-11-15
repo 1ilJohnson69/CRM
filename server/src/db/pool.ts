@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import pg from 'pg';
 import { config } from '../config.js';
 
@@ -6,8 +7,15 @@ pg.types.setTypeParser(pg.types.builtins.NUMERIC, (v) => (v === null ? null : Nu
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => (v === null ? null : Number(v)));
 pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 20,
+// A hosted database (Supabase) is reached over TLS, checked against the provider's CA certificate (DATABASE_CA =
+// its path). Its connection pooler may ignore startup options, so the hosted database also gets the time zone as its
+// own default once, at setup: ALTER DATABASE postgres SET timezone TO 'Asia/Kolkata' (deploy/README.md).
+const ca = process.env.DATABASE_CA ? fs.readFileSync(process.env.DATABASE_CA, 'utf8') : null;
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: Number(process.env.DATABASE_POOL ?? 20),
   options: `-c timezone=${process.env.TZ_ORG ?? 'Asia/Kolkata'}`,
+  ...(ca ? { ssl: { ca } } : {}),
 });
 
 export type Db = pg.Pool | pg.PoolClient;
