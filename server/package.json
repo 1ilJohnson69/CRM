@@ -10,7 +10,8 @@
     "seed": "tsx src/db/seed.ts",
     "typecheck": "tsc -p . --noEmit",
     "import": "tsx src/db/import-members.ts",
-    "check": "tsx src/checks/branches-and-app.ts"
+    "check": "tsx src/checks/branches-and-app.ts",
+    "import:yoactiv": "tsx src/db/import-yoactiv.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

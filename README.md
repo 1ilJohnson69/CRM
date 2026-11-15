@@ -126,7 +126,8 @@ LYFT / Marripalem / Simhachalam), `accounts@lyftgo.in` (Accountant), `rohan@lyft
   Marripalem and Simhachalam members, is a guest who sees the app as someone new, becomes an enquiry and can claim
   one free day pass. The front desk scans the pass.
 - **Bringing members over** from a branch's previous software:
-  `cd server && npm run import -- --branch Marripalem --file export.csv` (dry run), then `--commit`.
+  `cd server && npm run import -- --branch Marripalem --file export.csv` (dry run), then `--commit`; from YoActiv
+  with the payment history, `npm run import:yoactiv` (see `CLAUDE.md`).
 - **Checks:** `cd server && npm run check` (74 end-to-end assertions against the running API).
 - Plus the café and salon counter, fingerprint attendance and announcements (see `CLAUDE.md`).
 

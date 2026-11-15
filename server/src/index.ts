@@ -100,5 +100,6 @@ app.use('/api', (_req, res) => {
 app.use(errorHandler);
 
 await migrate();
-scheduleJobs();
+// JOBS=off: no reminders, automations or outgoing messages (a practice or staging copy holding real members' numbers)
+if (process.env.JOBS !== 'off') scheduleJobs();
 app.listen(config.port, () => console.log(`LYFT GO API listening on :${config.port}`));

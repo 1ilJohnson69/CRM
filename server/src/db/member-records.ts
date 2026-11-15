@@ -42,7 +42,7 @@ export interface MemberInput {
 const dayCount = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
 
 /** A plan with this name that the branch can sell, or an archived one made for these records. */
-async function planFor(c: PoolClient, orgId: string, branchId: string, name: string, period: PeriodInput) {
+export async function planFor(c: PoolClient, orgId: string, branchId: string, name: string, period: Pick<PeriodInput, 'startsOn' | 'endsOn' | 'amount'>) {
   const found = await one(
     `SELECT p.id FROM membership_plans p
       WHERE p.organization_id = $1 AND lower(p.name) = lower($2)
@@ -111,4 +111,68 @@ export async function insertMemberRecord(
     }
   }
   return { memberId: member!.id as string, userId: user!.id as string, memberCode: code, periods: sorted.length, payments };
+}
+
+export interface ImportedPayment {
+  amount: number;
+  paidOn: string;
+  method: Method;
+  /** The previous software's receipt or bill number: staff can find the payment by it. */
+  reference: string | null;
+  notes?: string | null;
+}
+
+/** One bill from the previous software: what it was for, and every instalment paid against it. */
+export interface ImportedBill {
+  issueOn: string;
+  notes: string;
+  line:
+    | { type: 'membership'; plan: string; startsOn: string; endsOn: string; kind: 'new' | 'renewal' | 'upgrade'; reuse?: string | null }
+    | { type: 'pt' | 'other'; description: string };
+  payments: ImportedPayment[];
+}
+
+/**
+ * Writes a bill brought over from the previous software for a member already on record: the membership
+ * period (or the PT or other line), the invoice, and each payment against it. Returns the membership it
+ * made or reused, so the next period can point back to it.
+ */
+export async function insertImportedBill(
+  c: PoolClient, orgId: string, branchId: string, memberId: string, bill: ImportedBill, previous: string | null,
+): Promise<string | null> {
+  const total = bill.payments.reduce((s, p) => s + p.amount, 0);
+  let membershipId: string | null = null;
+  if (bill.line.type === 'membership') {
+    const l = bill.line;
+    if (l.reuse) membershipId = l.reuse;
+    else {
+      const planId = await planFor(c, orgId, branchId, l.plan, { startsOn: l.startsOn, endsOn: l.endsOn, amount: total });
+      const ms = await one(
+        `INSERT INTO memberships (organization_id, member_id, plan_id, branch_id, kind, status, start_date, end_date, price, previous_membership_id)
+         VALUES ($1,$2,$3,$4,$5,'active',$6,$7,$8,$9) RETURNING id`,
+        [orgId, memberId, planId, branchId, l.kind, l.startsOn, l.endsOn, total, previous], c);
+      membershipId = ms!.id as string;
+    }
+  }
+  if (total <= 0) return membershipId;
+  const org = await one(`SELECT invoice_prefix FROM organizations WHERE id = $1`, [orgId], c);
+  const number = await documentNumber(c, orgId, `${org!.invoice_prefix}-IMP`, 'import-invoice');
+  const inv = await one(
+    `INSERT INTO invoices (organization_id, branch_id, member_id, invoice_number, issue_date, subtotal, total, amount_paid, status, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$6,$6,'paid',$7) RETURNING id`,
+    [orgId, branchId, memberId, number, bill.issueOn, total, bill.notes], c);
+  const l = bill.line;
+  await c.query(
+    `INSERT INTO invoice_items (invoice_id, item_type, description, membership_id, quantity, unit_price, amount)
+     VALUES ($1, $2, $3, $4, 1, $5, $5)`,
+    [inv!.id, l.type, l.type === 'membership' ? `${l.plan} membership` : l.description, membershipId, total]);
+  for (const p of bill.payments) {
+    const receipt = await documentNumber(c, orgId, 'RCT-IMP', 'import-receipt');
+    await c.query(
+      `INSERT INTO payments (organization_id, branch_id, member_id, invoice_id, receipt_number, amount, method, reference, paid_at, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8, ($9::date + time '10:00') AT TIME ZONE 'Asia/Kolkata', $10)`,
+      [orgId, branchId, memberId, inv!.id, receipt, p.amount, p.method,
+        p.reference ?? (p.method === 'upi' || p.method === 'bank_transfer' ? 'Previous software' : null), p.paidOn, p.notes ?? null]);
+  }
+  return membershipId;
 }

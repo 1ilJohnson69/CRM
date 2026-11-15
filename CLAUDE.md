@@ -70,6 +70,48 @@ Phone code sign-in for everyone, at `/api/app/*`. Response shapes match the app'
 - Unknown plan names become archived, branch-only plans.
 - Keep exports out of the repo.
 
+**From YoActiv (both branches' previous software), with the whole payment history** (`import-yoactiv.ts`):
+
+```
+cd server && npm run import:yoactiv -- --branch Marripalem --members "Export Member….xls" \
+  --payments "Service Payment Mode Report….xls" … "Payments Collected Report….xls" \
+  [--active "Export Member (active)….xls"] [--report ~/Downloads/marripalem-notes.txt] [--commit]
+```
+- **Members** come from YoActiv's member export (everyone, active and inactive; `Attendance_Id` is the fingerprint
+  number). **History** comes from its payment reports, one per year: "Service Payment Mode Report" carries each
+  payment's plan with start and end dates; the older "Payments Collected Report" only the plan's length, so the
+  period starts on the purchase date. Payments repeated across files count once. YoActiv's files are web-page
+  tables saved as `.xls`; `import-helpers.ts` reads them (shared with `import-members.ts`).
+- Payers are matched to the member export by phone, then name (families share phones); a payer missing from it is
+  added without a fingerprint number. Clients with no payment get a joining date estimated from the fingerprint
+  numbers around theirs (YoActiv hands them out in order).
+- Gym and group plans become membership periods (new, renewal, upgrade): status follows from the dates. **Each YoActiv
+  bill becomes one invoice with all its instalments** (`insertImportedBill` in `member-records.ts`); YoActiv's
+  receipt or bill number is the payment's `reference`. YoActiv shows an upgraded bill's new plan on every payment of
+  it, so the "upgraded" top-up marks the upgrade. Personal training (incl. "personal session") is an invoice line
+  with the trainer's name: PT packages need session counts YoActiv doesn't keep, so `--report` lists who has PT
+  running for the desk to set up. Payments with no plan are an "other" line. "Phone pay" is UPI.
+- A phone shared inside the import stays with whoever was a member most recently. **One person can be a client at
+  both branches** (32 are): the second branch's record goes in without the phone, noted.
+- `--active` compares with YoActiv's active list (Simhachalam, Nov 2026: 181 of 182 agree); `--report` writes every
+  match, merge and difference by name. Keep it out of the repo.
+- **Practice run (15 Nov 2026)** in a separate database `lyftgo_crm_practice` (migrations, then one organisation and
+  the three branches): Marripalem 1,577 members, 124 running, 3,235 payments (₹1.51 cr, Aug 2020 to Nov 2026);
+  Simhachalam 2,053 members, 185 running, 4,397 payments (₹1.95 cr, Jan 2021 to Nov 2026). Viewed with a second
+  copy: `JOBS=off` (no reminders, automations or outgoing messages: it holds real numbers), the server on `PORT=4100`
+  with `DATABASE_URL` pointing at it, and `API_URL=http://localhost:4100 npx vite --port 5174` for the web app.
+- Before the real import: the real database still holds the demo seed; decide what to clear first.
+
+## The branches' fingerprint scanners
+
+Seen on 15 Nov 2026 (photos of one branch's device): an **eSSL** terminal on a network cable, **Cloud Server
+Setting: Server Mode ADMS, domain name on, server `http://biometric.yoactiv.c…`, no proxy**. It pushes every punch
+straight to YoActiv, so it switches to the CRM by adding it as a `push` scanner (its serial number) and changing that
+address to the CRM's `/iclock`. The address is plain `http://`: the hosted CRM must answer `/iclock` over HTTP (or
+the firmware must take HTTPS); test before switch-over day. Its Wiegand and serial (RS485) settings are for door
+hardware and stay as they are. Fingerprints stay on the device: user IDs are the `Attendance_Id`s the import stores
+as `biometric_id`.
+
 ## Verify
 
 - `npm run typecheck` (both halves).
