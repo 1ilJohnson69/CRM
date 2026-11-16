@@ -11,7 +11,8 @@
     "typecheck": "tsc -p . --noEmit",
     "import": "tsx src/db/import-members.ts",
     "check": "tsx src/checks/branches-and-app.ts",
-    "import:yoactiv": "tsx src/db/import-yoactiv.ts"
+    "import:yoactiv": "tsx src/db/import-yoactiv.ts",
+    "bootstrap": "tsx src/db/bootstrap.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

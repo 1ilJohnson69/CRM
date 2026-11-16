@@ -9,7 +9,7 @@ const rand = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)];
 const shuffle = <T,>(xs: T[]) => [...xs].sort(() => rand() - 0.5);
 
-const TEMPLATES = [
+export const TEMPLATES = [
   ['event_invite', 'Event invitation', 'whatsapp', 'member', null, 'Hi {{first_name}}! {{gym}} {{branch}} is hosting {{event_title}} on {{event_date}}. Spots are limited. Register in the LYFT GO app or at the front desk.'],
   ['promo_offer', 'Promotional offer', 'any', 'any', 'An offer for you · {{gym}}', 'Hi {{first_name}}, use code {{offer_code}} at {{gym}} {{branch}} before {{offer_valid_until}} for a special price on your next plan.'],
   ['class_reminder', 'Class reminder', 'any', 'member', null, 'Hi {{first_name}}, reminder: your class at {{gym}} {{branch}} is coming up. Cancel in the app if you can’t make it.'],

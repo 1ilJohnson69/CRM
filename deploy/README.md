@@ -28,11 +28,17 @@ app, and plain HTTP only for `/iclock`.
    switched off (the user's go-ahead): the CRM handles the app's sign-in itself and doesn't use Supabase Auth.
 2. **Server**: `deploy/provision.sh ubuntu@<ip> crm.<domain> <email>` (Node 22, Caddy, the `lyftgo` user, firewall,
    automatic security updates).
-3. **Settings**: copy the CA certificate to `/etc/lyftgo/supabase-ca.crt` and write `/etc/lyftgo/crm.env` from
+3. **Settings**: write `/etc/lyftgo/crm.env` from
    `crm.env.example` (root:lyftgo, mode 640). `JWT_SECRET`: `openssl rand -base64 48`.
 4. **Deploy**: `deploy/deploy.sh ubuntu@<ip>` (builds here, ships `server/dist` + `web/dist`, installs the server's
    packages, restarts; the server applies migrations itself on start).
-5. **Owner login**: create it on the server (no demo seed in production).
+5. **Owner login**: `npm run bootstrap -- --owner-email <email> --owner-name "<name>" --password-file <path>` against
+   the production `DATABASE_URL` (+ `DATABASE_CA`): the organisation, the three branches, roles, the CRM's defaults
+   and the owner (no demo seed in production; safe to re-run). **Done 16 Nov 2026** with the user's own email as a
+   test owner (`--keep-password`; the password is in `~/Downloads/LYFT GO import/crm-login.txt`); the real owner's
+   email is still to come. That day the production build ran on this Mac against Supabase (certificate verified):
+   sign-in, 17 pages without a console error, a member with a paid plan, a push scanner's handshake and punch
+   (allowed). The test data was then wiped and the setup rebuilt clean.
 6. **Data**: `npm run import:yoactiv` per branch against the production `DATABASE_URL` (see `../CLAUDE.md`).
 
 ## Every change after

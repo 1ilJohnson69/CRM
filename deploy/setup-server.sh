@@ -26,6 +26,8 @@ chown -R lyftgo:lyftgo /srv/lyftgo-crm
 chmod 750 /srv/lyftgo-crm/uploads
 [ -f /etc/lyftgo/crm.env ] || { echo "Create /etc/lyftgo/crm.env (see deploy/crm.env.example) before starting the CRM."; }
 chown root:lyftgo /etc/lyftgo; chmod 750 /etc/lyftgo
+# Supabase's root certificate (public): the CRM checks the database's identity against it (DATABASE_CA)
+install -m 644 -o root -g lyftgo /tmp/supabase-ca.crt /etc/lyftgo/supabase-ca.crt
 
 # where deploy.sh lands the build (the ubuntu login uploads; the service runs as lyftgo)
 usermod -aG lyftgo ubuntu || true

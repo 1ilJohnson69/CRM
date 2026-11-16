@@ -17,7 +17,7 @@ const GOALS = ['Fat loss', 'Muscle gain', 'General fitness', 'Strength', 'Marath
 const LOST_REASONS = ['Too expensive', 'Joined another gym', 'Location not convenient', 'Not ready yet', 'No response after 5 attempts', 'Timing doesn’t suit'];
 const SOURCE_MAP: Record<string, string> = { Instagram: 'Instagram', Referral: 'Referral', Website: 'Website', Google: 'Google', 'Corporate tie-up': 'Campaign' };
 
-const TEMPLATES: [string, string, string, string, string | null, string][] = [
+export const TEMPLATES: [string, string, string, string, string | null, string][] = [
   ['lead_intro', 'Lead · first reply', 'whatsapp', 'lead', null, 'Hi {{first_name}}! This is the team at {{gym}} {{branch}} 👋 Thanks for your interest. When would you like to drop by for a free trial session? You can also call us on {{branch_phone}}.'],
   ['trial_invite', 'Lead · trial confirmation', 'whatsapp', 'lead', null, 'Hi {{first_name}}, your free trial at {{gym}} {{branch}} is booked for {{trial_date}}. Bring a water bottle and comfortable shoes. See you there!'],
   ['lead_follow_up', 'Lead · follow-up', 'whatsapp', 'lead', null, 'Hi {{first_name}}, just checking in from {{gym}}. Happy to answer any questions about the {{plan}} plan: reply here or call {{branch_phone}}.'],
@@ -30,7 +30,7 @@ const TEMPLATES: [string, string, string, string, string | null, string][] = [
   ['general_follow_up', 'General follow-up', 'any', 'any', 'Following up · {{gym}}', 'Hi {{first_name}}, this is {{gym}} {{branch}} following up. Let us know a good time to talk.'],
 ];
 
-const SEGMENTS: [string, string, Record<string, unknown>][] = [
+export const SEGMENTS: [string, string, Record<string, unknown>][] = [
   ['Expiring in 7 days', 'Active members whose plan ends this week with no renewal booked', { expiresWithinDays: 7 }],
   ['Expired · last 30 days', 'Recently lapsed: the best win-back window', { expiredWithinDays: 30 }],
   ['Win-back · not contacted', 'Expired within 90 days and nobody has reached out in 30 days', { expiredWithinDays: 90, noContactDays: 30 }],

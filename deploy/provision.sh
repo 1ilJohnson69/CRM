@@ -5,5 +5,5 @@ set -euo pipefail
 HOST="${1:?ssh target, e.g. ubuntu@13.233.x.x}"; DOMAIN="${2:?domain}"; EMAIL="${3:?email}"
 KEY="${DEPLOY_KEY:-$HOME/.ssh/lyftgo_crm}"
 cd "$(dirname "$0")"
-scp -i "$KEY" -o StrictHostKeyChecking=accept-new Caddyfile.template lyftgo-crm.service "$HOST:/tmp/"
+scp -i "$KEY" -o StrictHostKeyChecking=accept-new Caddyfile.template lyftgo-crm.service supabase-ca.crt "$HOST:/tmp/"
 ssh -i "$KEY" "$HOST" "sudo bash -s -- '$DOMAIN' '$EMAIL'" < setup-server.sh
