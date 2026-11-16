@@ -23,9 +23,9 @@ app, and plain HTTP only for `/iclock`.
    test logins were cleared (the user's go-ahead), the time zone set, and every migration applied through the
    session pooler (it accepts the pool's startup time zone too). Supabase also serves `public` through its web API
    to anyone with the project's public key, as the roles `anon` and `authenticated`: migration `014` gives them
-   nothing, now and for tables added later (checked: every table answers 401, the API lists nothing). A leftover
-   `staff-admin` Edge Function from that Console is still deployed; it needs a `staff` table the CRM doesn't have,
-   so it refuses every call.
+   nothing, now and for tables added later (checked: every table answers 401, the API lists nothing). On 16 Nov
+   that Console's `staff-admin` Edge Function was deleted and Supabase's phone sign-in and its Send SMS hook were
+   switched off (the user's go-ahead): the CRM handles the app's sign-in itself and doesn't use Supabase Auth.
 2. **Server**: `deploy/provision.sh ubuntu@<ip> crm.<domain> <email>` (Node 22, Caddy, the `lyftgo` user, firewall,
    automatic security updates).
 3. **Settings**: copy the CA certificate to `/etc/lyftgo/supabase-ca.crt` and write `/etc/lyftgo/crm.env` from
