@@ -37,4 +37,32 @@ export const config = {
       return [ch, { url: process.env[`${prefix}_URL`] || null, token: process.env[`${prefix}_TOKEN`] || null, name: process.env[`${prefix}_PROVIDER`] || null }];
     }),
   ) as Record<'whatsapp' | 'sms' | 'email', { url: string | null; token: string | null; name: string | null }>,
+  // The CRM's public address, for links in invitations (pass pages, unsubscribe). Production: https://crm.<domain>.
+  publicUrl: (process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 4000}`).replace(/\/$/, ''),
+  // WhatsApp Cloud API, straight to Meta: template messages, delivery reports and "Stop" replies. When set, WhatsApp
+  // messages that carry a template go here; anything else keeps the gateway above or the manual queue.
+  whatsapp: {
+    token: process.env.WHATSAPP_TOKEN || null,
+    phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || null,
+    businessAccountId: process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || null,
+    // signs Meta's webhook calls (X-Hub-Signature-256), and the token Meta echoes when the webhook is registered
+    appSecret: process.env.WHATSAPP_APP_SECRET || null,
+    verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || null,
+    // the approved authentication template the app's sign-in codes go out in (e.g. "lyft_signin_code")
+    authTemplate: process.env.WHATSAPP_AUTH_TEMPLATE || null,
+    authTemplateLanguage: process.env.WHATSAPP_AUTH_TEMPLATE_LANGUAGE ?? 'en',
+    apiBase: (process.env.WHATSAPP_API_BASE ?? 'https://graph.facebook.com/v23.0').replace(/\/$/, ''),
+  },
+  // Email through Amazon SES (API v2, signed requests; no SDK). Bounces and complaints come back through SNS.
+  ses: {
+    region: process.env.SES_REGION ?? 'ap-south-1',
+    accessKeyId: process.env.SES_ACCESS_KEY_ID || null,
+    secretAccessKey: process.env.SES_SECRET_ACCESS_KEY || null,
+    from: process.env.EMAIL_FROM || null, // e.g. "LYFT <hello@lyftgo.in>"
+    replyTo: process.env.EMAIL_REPLY_TO || null,
+    configurationSet: process.env.SES_CONFIGURATION_SET || null,
+    // only notifications from these SNS topics are accepted
+    snsTopicArns: (process.env.SES_SNS_TOPIC_ARNS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    endpoint: (process.env.SES_ENDPOINT || '').replace(/\/$/, '') || null, // the checks point this at a stand-in
+  },
 };

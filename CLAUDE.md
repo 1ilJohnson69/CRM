@@ -118,10 +118,43 @@ member checked in, an ended one denied, an unknown number held for linking).
   no loyalty points (`applyPunch`); judged by today's status, a lapsed member's old visits came out "denied" and
   every old visit fired the loyalty milestones. Punches stored while the scanner was offline take the same path.
 
+## Invitations by WhatsApp and email (Nov 2026)
+
+The user's plan: invite Marripalem's and Simhachalam's clients to the new LYFT gym. Active clients get one version;
+inactive clients get another, with a come-back offer, sent in waves (presets `ended_1y`, `ended_1to2y`,
+`ended_earlier`; the segment rule `endedMoreThanDays`).
+- **WhatsApp** goes straight to Meta's Cloud API (`modules/messaging/whatsapp.ts`): template messages only.
+  - Templates are synced into `whatsapp_templates`. A campaign maps each `{{n}}` to a placeholder; a template's URL
+    button opens the person's pass.
+  - Meta's webhook (HMAC-checked) records delivered, read and failed. A "Stop" reply sets `marketing_opt_out`.
+  - A WhatsApp message without a template still needs a gateway or staff (the manual outbox).
+  - Sign-in codes go in `WHATSAPP_AUTH_TEMPLATE` when it's set.
+- **Email** goes through Amazon SES (`modules/messaging/email.ts`): raw MIME signed with SigV4 (no SDK), with a text
+  part, an HTML part and one-click unsubscribe headers.
+  - SNS reports (signature-checked, topic allow-list) record deliveries.
+  - A hard bounce puts the address on `email_suppressions` (never emailed again). A complaint does that and opts the
+    person out.
+- **Invitation passes** (`modules/marketing/invitations.ts`): `day_passes` with `source = 'invitation'`, `I-#####`,
+  one per member ever.
+  - Someone whose phone already had an app day pass is skipped.
+  - The pass page `/i/<code>.<sig>` (opening it counts as a click), its QR (`/i/…/qr.png`, `lib/qr-png.ts` on the
+    vendored `lib/vendor/qrcode.ts`), and unsubscribe `/u/<m|l><id>.<sig>` are public, mounted before the SPA.
+  - The front desk reads `I-` codes like `T-` codes and sees the campaign, its offer and the member's branch.
+  - Pictures for emails live in `web/public/brand`, served at `/brand` by the API too.
+- **The designed email** (`marketing/invitation-email.ts`): tables, inline styles, escaped values.
+  - Campaigns: "Preview the email", and "Send a test to me" (owner's own phone and email, a sample pass `I-00000`).
+  - Results: delivered, read, opened their pass, came in with the pass, opted out.
+- **Daily caps** (`messaging_settings.dailyCaps`, Integrations › Daily limits): the outbox sends at most that many
+  promotional messages a day per channel; the rest wait for the next day.
+- `npm run check:invitations` (54 checks) runs its own API on :4998 against stand-ins for Meta and SES, on the dev
+  database. It sets the demo outbox's queued sample messages aside, and cleans up after itself.
+- Before connecting a provider in production, empty the manual outbox: every queued message on that channel would go
+  out. Setup steps: `deploy/README.md`.
+
 ## Verify
 
 - `npm run typecheck` (both halves).
-- `cd server && npm run check`: 74 end-to-end assertions through the running API. They cover branch boundaries, the
+- `cd server && npm run check`: 74 end-to-end assertions through the running API. `npm run check:invitations`: 54 more for invitations (starts its own API). They cover branch boundaries, the
   app sign-in, other-branch members as new, and day passes at the desk. The check resets and cleans up after itself.
 - `npm run seed` only fills what's missing on an existing database.
 - Look at UI changes in the browser (the user is usually signed in as the owner at :5173).

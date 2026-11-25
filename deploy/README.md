@@ -41,6 +41,44 @@ app, and plain HTTP only for `/iclock`.
    (allowed). The test data was then wiped and the setup rebuilt clean.
 6. **Data**: `npm run import:yoactiv` per branch against the production `DATABASE_URL` (see `../CLAUDE.md`).
 
+## Invitations by WhatsApp and email
+
+Campaigns (Marketing) send WhatsApp **template** messages straight to Meta's Cloud API and email through **Amazon
+SES**. Each invited member gets a personal pass to LYFT (`/i/<code>.<signature>`, scanned or typed at the front desk).
+Both providers report back to `/api/webhooks/*` over HTTPS. All settings go in `/etc/lyftgo/crm.env` (see
+`crm.env.example`), then restart the service. Never put a token in chat or git.
+
+**Before connecting either provider, empty the manual outbox** (Communication › Outbox). Once a channel has a
+provider, every message still queued on it goes out, including old automation reminders.
+
+**WhatsApp (Meta):**
+1. Meta business portfolio for LYFT, business verification, then a WhatsApp Business account with the new SIM's number
+   (display name "LYFT").
+2. In the Meta app: a system user with a permanent token (`WHATSAPP_TOKEN`); the phone number id and the WhatsApp
+   Business account id; the app secret (`WHATSAPP_APP_SECRET`); any random `WHATSAPP_VERIFY_TOKEN`.
+3. Webhook: callback `https://crm.<domain>/api/webhooks/whatsapp`, the same verify token, subscribed to `messages`.
+4. Templates in WhatsApp Manager. An invitation is a **Marketing** template: an image header; a body with positional
+   blanks such as `{{1}}` first name, `{{2}}` pass code, `{{3}}` valid until; a footer "Reply STOP to opt out"; a
+   quick reply "Stop messages"; and a URL button "View my pass" to `https://crm.<domain>/i/{{1}}`. The CRM fills the
+   button with each person's pass. The app's sign-in codes need an **Authentication** template with a copy-code button
+   (`WHATSAPP_AUTH_TEMPLATE`).
+5. In the CRM: Integrations › Sync templates, then pick the template in the campaign.
+6. Set a daily limit (Integrations › Daily limits) at the number's current Meta limit; raise it as Meta does.
+
+**Email (Amazon SES, ap-south-1):**
+1. Verify the domain in SES and add its 3 DKIM CNAMEs, SPF (`v=spf1 include:amazonses.com ~all` on a custom MAIL FROM)
+   and DMARC (`_dmarc` TXT, `v=DMARC1; p=none; rua=mailto:…`) to DNS.
+2. Request production access (out of the sandbox).
+3. An IAM user allowed only `ses:SendRawEmail` and `ses:SendEmail` gives `SES_ACCESS_KEY_ID` and
+   `SES_SECRET_ACCESS_KEY`.
+4. A configuration set (`SES_CONFIGURATION_SET`) with an SNS event destination for Bounce, Complaint and Delivery.
+   Put the topic's ARN in `SES_SNS_TOPIC_ARNS`, restart, then subscribe `https://crm.<domain>/api/webhooks/ses` (HTTPS)
+   to the topic. The CRM confirms the subscription itself.
+5. Warm the domain up with the daily limit: 200 a day, then 500, then 1,000.
+
+Check it all before real sends: `cd server && npm run check:invitations` (stand-ins for both providers), then
+"Send a test to me" on the campaign.
+
 ## Every change after
 
 `deploy/deploy.sh ubuntu@<ip>`

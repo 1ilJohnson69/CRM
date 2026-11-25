@@ -17,6 +17,7 @@ export function describeRules(r: Record<string, any>, plans: any[] = []) {
   if (r.statuses?.length) out.push(r.statuses.map((s: string) => STATUS_LABEL[s] ?? s).join(' or '));
   if (r.expiresWithinDays !== undefined) out.push(`expires within ${r.expiresWithinDays} days`);
   if (r.expiredWithinDays !== undefined) out.push(`expired in last ${r.expiredWithinDays} days`);
+  if (r.endedMoreThanDays !== undefined) out.push(`ended over ${r.endedMoreThanDays} days ago (or never had a plan)`);
   if (r.joinedWithinDays !== undefined) out.push(`joined in last ${r.joinedWithinDays} days`);
   if (r.lifetimeValueMin !== undefined) out.push(`paid ≥ ${moneyShort(r.lifetimeValueMin)} lifetime`);
   if (r.lifetimeValueMax !== undefined) out.push(`paid ≤ ${moneyShort(r.lifetimeValueMax)} lifetime`);
@@ -131,6 +132,7 @@ export function SegmentBuilder({ segment, onClose }: { segment?: any; onClose: (
         </div>
         <NumberRule label="Membership expires within" k="expiresWithinDays" rules={rules} setRules={setRules} suffix="days" />
         <NumberRule label="Expired in the last" k="expiredWithinDays" rules={rules} setRules={setRules} suffix="days" />
+        <NumberRule label="Ended more than" k="endedMoreThanDays" rules={rules} setRules={setRules} suffix="days ago" />
         <NumberRule label="Joined in the last" k="joinedWithinDays" rules={rules} setRules={setRules} suffix="days" />
         <TriRule label="Personal training" k="hasPersonalTraining" rules={rules} setRules={setRules} yes="PT members" no="No PT" />
         <TriRule label="Class access" k="hasClassAccess" rules={rules} setRules={setRules} yes="Has classes" no="No classes" />

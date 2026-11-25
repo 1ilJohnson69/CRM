@@ -14,13 +14,21 @@ import { BookClassDialog, CapacityBar } from './ClassesPage';
 import { AppointmentActions, AppointmentDialog, APPT_LABEL, SellPtDialog, timeLabel, type AppointmentPreset } from './common';
 
 type Result = { member: any; allowed: boolean; reason: string; status?: string; duplicate?: boolean; checkedIn: boolean; at?: string };
-type DayPass = { id: string; code: string; name: string | null; phone: string; claimed_on: string; valid_until: string; used_on: string | null; used_by_name: string | null; state: 'valid' | 'used' | 'expired' | 'not-yet' };
+type DayPass = {
+  id: string; code: string; name: string | null; phone: string | null; claimed_on: string; valid_until: string; used_on: string | null; used_by_name: string | null;
+  state: 'valid' | 'used' | 'expired' | 'not-yet';
+  // an invitation pass: the campaign that sent it, its offer, and the member's own branch
+  source?: 'app' | 'invitation'; campaign_name?: string | null; offer_code?: string | null; offer_valid_until?: string | null; member_code?: string | null; member_branch?: string | null;
+};
 
-/** A LYFT GO app day pass (`LYFT|trial|…` scanned, or `T-4821` typed): one free visit for someone new. */
-const isDayPass = (c: string) => c.startsWith('LYFT|trial|') || /^t-?\d{4,5}$/i.test(c.replace(/\s/g, ''));
+/**
+ * A free day pass: from the LYFT GO app (`T-4821`) or an invitation (`I-48213`), scanned (`LYFT|trial|…`) or typed.
+ * One free visit for someone new, or for a member of another branch or a former member who was invited.
+ */
+const isDayPass = (c: string) => c.startsWith('LYFT|trial|') || /^[ti]-?\d{4,5}$/i.test(c.replace(/\s/g, ''));
 const PASS_WORDS: Record<DayPass['state'], string> = { valid: 'Free day pass', used: 'Day pass already used', expired: 'Day pass ran out', 'not-yet': 'Day pass not valid yet' };
 
-const phoneLabel = (p: string) => p.replace(/^\+91(\d{5})(\d{5})$/, '$1 $2');
+const phoneLabel = (p: string | null) => (p ?? '').replace(/^\+91(\d{5})(\d{5})$/, '$1 $2');
 
 function DayPassVerdict({ p, onUse, busy, admitted }: { p: DayPass | null; onUse: () => void; busy: boolean; admitted: boolean }) {
   const { can } = useAuth();
@@ -33,15 +41,20 @@ function DayPassVerdict({ p, onUse, busy, admitted }: { p: DayPass | null; onUse
     );
   }
   const ok = p.state === 'valid' || admitted;
+  const invited = p.source === 'invitation';
   return (
     <div className={`verdict ${ok ? 'ok' : 'no'}`}>
       <Avatar name={p.name ?? 'Guest'} size="lg" />
       <div style={{ flex: 1, minWidth: 220 }}>
-        <div className="big">{admitted ? <CheckCircle2 /> : ok ? <Ticket /> : <XCircle />}{admitted ? 'Let in on their free day pass' : PASS_WORDS[p.state]}</div>
+        <div className="big">{admitted ? <CheckCircle2 /> : ok ? <Ticket /> : <XCircle />}{admitted ? (invited ? 'Let in on their invitation' : 'Let in on their free day pass') : invited && p.state === 'valid' ? 'Invitation pass' : PASS_WORDS[p.state]}</div>
         <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{p.name ?? 'App visitor'} <span className="faint" style={{ fontSize: 13, fontWeight: 600 }}>{p.code}</span></div>
         <div className="muted" style={{ marginTop: 2 }}>
-          {p.state === 'used' ? `Used ${date(p.used_on)}${p.used_by_name ? ` · let in by ${p.used_by_name}` : ''}` : `Claimed ${date(p.claimed_on)} · valid until ${date(p.valid_until)}`} · {phoneLabel(p.phone)}
+          {p.state === 'used' ? `Used ${date(p.used_on)}${p.used_by_name ? ` · let in by ${p.used_by_name}` : ''}` : `${invited ? 'Sent' : 'Claimed'} ${date(p.claimed_on)} · valid until ${date(p.valid_until)}`}{p.phone ? ` · ${phoneLabel(p.phone)}` : ''}
         </div>
+        {invited && <div style={{ marginTop: 6, fontSize: 13 }}>
+          {p.member_branch ? <>Member of <b>{p.member_branch}</b>{p.member_code ? ` (${p.member_code})` : ''} · </> : null}invited by “{p.campaign_name ?? 'a campaign'}”
+          {p.offer_code && <> · offer <span className="code-chip">{p.offer_code}</span>{p.offer_valid_until ? ` until ${date(p.offer_valid_until)}` : ''}</>}
+        </div>}
       </div>
       {p.state === 'valid' && can('attendance.checkin') && <Button variant="primary" size="lg" icon={<DoorOpen />} loading={busy} onClick={onUse}>Let them in</Button>}
     </div>

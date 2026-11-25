@@ -17,6 +17,8 @@ export const segmentRules = z
     branchIds: z.array(uuid).optional(),
     expiresWithinDays: z.number().int().min(0).max(365).optional(),
     expiredWithinDays: z.number().int().min(1).max(3650).optional(),
+    // ended more than N days ago (or never had a plan): the older waves of a win-back invitation
+    endedMoreThanDays: z.number().int().min(1).max(3650).optional(),
     joinedWithinDays: z.number().int().min(1).max(3650).optional(),
     lifetimeValueMin: z.number().min(0).optional(),
     lifetimeValueMax: z.number().min(0).optional(),
@@ -54,6 +56,9 @@ export function compileRules(rules: SegmentRules, params: unknown[]): string[] {
     where.push(`cm.status IN ('active','expiring_soon') AND NOT cm.has_upcoming AND cm.end_date BETWEEN current_date AND current_date + ${p(rules.expiresWithinDays)}::int`);
   }
   if (rules.expiredWithinDays !== undefined) where.push(`cm.status = 'expired' AND cm.end_date >= current_date - ${p(rules.expiredWithinDays)}::int`);
+  if (rules.endedMoreThanDays !== undefined) {
+    where.push(`(cm.status = 'none' OR (cm.status IN ('expired', 'cancelled') AND cm.end_date < current_date - ${p(rules.endedMoreThanDays)}::int))`);
+  }
   if (rules.joinedWithinDays !== undefined) where.push(`m.join_date >= current_date - ${p(rules.joinedWithinDays)}::int`);
   if (rules.lifetimeValueMin !== undefined) where.push(`bal.lifetime_value >= ${p(rules.lifetimeValueMin)}`);
   if (rules.lifetimeValueMax !== undefined) where.push(`bal.lifetime_value <= ${p(rules.lifetimeValueMax)}`);

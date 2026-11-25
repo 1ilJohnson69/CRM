@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { one, pool, query, tx } from '../../db/pool.js';
-import { assertBranch, auth, branchScope, can } from '../../lib/auth.js';
+import { assertBranch, auth, branchScope, can, requireAllBranches } from '../../lib/auth.js';
+import { config } from '../../config.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { paginationSchema, paged, uuid } from '../../lib/http.js';
-import { CHANNELS, channelStatus, dispatchOutbox, enqueueMessage, PLACEHOLDERS } from './service.js';
+import { canSend, CHANNELS, channelStatus, dispatchOutbox, enqueueMessage, PLACEHOLDERS } from './service.js';
+import { sesConnected } from './email.js';
+import { syncTemplates, templateShape, whatsappCloud } from './whatsapp.js';
 
 export const messagingRouter = Router();
 
@@ -22,16 +25,50 @@ messagingRouter.get('/integrations', can('communications.log'), async (req, res)
     channels: CHANNELS.map((ch) => ({ ...channelStatus(ch), ...(stats.find((s) => s.channel === ch) ?? { queued: 0, sent_7d: 0, failed_7d: 0 }) })),
     settings: org!.messaging_settings,
     placeholders: PLACEHOLDERS,
+    // where Meta and Amazon send their reports (registered once in each console); secrets never leave the server
+    providers: {
+      whatsapp: { connected: whatsappCloud(), webhook: `${config.publicUrl}/api/webhooks/whatsapp`, webhookReady: !!(config.whatsapp.appSecret && config.whatsapp.verifyToken), signInTemplate: config.whatsapp.authTemplate },
+      email: { connected: sesConnected(), from: config.ses.from, webhook: `${config.publicUrl}/api/webhooks/ses`, webhookReady: config.ses.snsTopicArns.length > 0 },
+      passLinks: `${config.publicUrl}/i/`,
+    },
   });
 });
 
+/** WhatsApp templates as synced from Meta, with what a campaign needs to fill them. */
+messagingRouter.get('/whatsapp/templates', can('marketing.read'), async (req, res) => {
+  const rows = await query(`SELECT name, language, category, status, components, synced_at FROM whatsapp_templates WHERE organization_id = $1 ORDER BY status = 'APPROVED' DESC, name, language`, [auth(req).orgId]);
+  res.json(rows.map((r) => ({ name: r.name, language: r.language, category: r.category, status: r.status, syncedAt: r.synced_at, ...templateShape(r.components) })));
+});
+
+messagingRouter.post('/whatsapp/templates/sync', can('automations.manage'), async (req, res) => {
+  requireAllBranches(req, 'WhatsApp templates');
+  if (!whatsappCloud()) throw badRequest('WhatsApp isn’t connected yet: its Cloud API settings go in the server’s environment');
+  let count: number;
+  try {
+    count = await syncTemplates(auth(req).orgId);
+  } catch (err: any) {
+    throw badRequest(String(err?.message ?? err));
+  }
+  await audit(pool, req, { action: 'messaging.templates_synced', entityType: 'organization', entityId: auth(req).orgId, summary: `${count} WhatsApp templates synced from Meta` });
+  res.json({ count });
+});
+
 messagingRouter.put('/settings', can('automations.manage'), async (req, res) => {
-  const b = z.object({ quietStart: z.coerce.number().int().min(0).max(23), quietEnd: z.coerce.number().int().min(0).max(23), senderName: z.string().trim().max(60).optional().nullable() }).parse(req.body);
+  const cap = z.coerce.number().int().min(0).max(100000).nullable().optional();
+  const b = z.object({
+    quietStart: z.coerce.number().int().min(0).max(23), quietEnd: z.coerce.number().int().min(0).max(23), senderName: z.string().trim().max(60).optional().nullable(),
+    // promotional messages a day per channel: a new WhatsApp number's limit, an email domain warming up (blank: no cap)
+    dailyCaps: z.object({ whatsapp: cap, email: cap, sms: cap }).partial().optional(),
+  }).parse(req.body);
+  const caps = Object.fromEntries(Object.entries(b.dailyCaps ?? {}).filter(([, n]) => n !== null && n !== undefined));
+  const settings = { quietStart: b.quietStart, quietEnd: b.quietEnd, senderName: b.senderName ?? null, dailyCaps: caps };
   await tx(async (c) => {
-    await c.query(`UPDATE organizations SET messaging_settings = $2 WHERE id = $1`, [auth(req).orgId, JSON.stringify(b)]);
-    await audit(c, req, { action: 'messaging.settings', entityType: 'organization', entityId: auth(req).orgId, summary: `Promotional quiet hours set to ${b.quietStart}:00–${b.quietEnd}:00`, after: b });
+    await c.query(`UPDATE organizations SET messaging_settings = $2 WHERE id = $1`, [auth(req).orgId, JSON.stringify(settings)]);
+    const capText = Object.entries(caps).map(([ch, n]) => `${ch} ${n}/day`).join(', ');
+    await audit(c, req, { action: 'messaging.settings', entityType: 'organization', entityId: auth(req).orgId,
+      summary: `Promotional quiet hours set to ${b.quietStart}:00–${b.quietEnd}:00${capText ? `; daily caps ${capText}` : ''}`, after: settings });
   });
-  res.json(b);
+  res.json(settings);
 });
 
 /** Sends a test message to a member through the chosen channel's real path. */
@@ -60,7 +97,7 @@ messagingRouter.get('/outbox', can('communications.log'), async (req, res) => {
   if (q.channel) { params.push(q.channel); where.push(`c.channel = $${params.length}`); }
   params.push(q.pageSize, (q.page - 1) * q.pageSize);
   const rows = await query(
-    `SELECT c.id, c.channel, c.recipient, c.subject, c.body, c.status, c.error, c.attempts, c.created_at, c.promotional,
+    `SELECT c.id, c.channel, c.recipient, c.subject, c.body, c.status, c.error, c.attempts, c.created_at, c.promotional, (c.payload->'template' IS NOT NULL) AS has_template,
             c.member_id, c.lead_id, COALESCE(mu.full_name, l.full_name) AS name, m.member_code,
             cp.name AS campaign_name, ar.name AS rule_name, count(*) OVER() AS total_count
        FROM communication_logs c
@@ -70,7 +107,7 @@ messagingRouter.get('/outbox', can('communications.log'), async (req, res) => {
       LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  res.json(paged(rows.map((r) => ({ ...r, gateway: channelStatus(r.channel).connected })), q.page, q.pageSize));
+  res.json(paged(rows.map(({ has_template, ...r }) => ({ ...r, gateway: canSend(r.channel, has_template ? { template: true } : null) })), q.page, q.pageSize));
 });
 
 messagingRouter.post('/outbox/mark-sent', can('communications.log'), async (req, res) => {

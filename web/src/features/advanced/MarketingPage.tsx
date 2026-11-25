@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Bell, CalendarClock, Copy, IndianRupee, Mail, Megaphone, MessageCircle, Plus, Send, Smartphone, Target, Users, X } from 'lucide-react';
+import { ArrowLeft, Bell, CalendarClock, CheckCheck, Copy, Eye, FlaskConical, IndianRupee, Mail, Megaphone, MessageCircle, MousePointerClick, Plus, Send, Smartphone, Target, Ticket, UserX, Users, X } from 'lucide-react';
 import { api, ApiError, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useDebounced, useToast } from '../../lib/ui';
@@ -11,6 +11,7 @@ import { Bars } from '../../components/charts';
 
 export const CAMPAIGN_TYPE: Record<string, string> = {
   membership_promotion: 'Membership promotion', renewal: 'Renewal', referral: 'Referral', festival_offer: 'Festival offer', birthday: 'Birthday', reactivation: 'Reactivation', lead: 'Lead nurture',
+  invitation: 'Invitation to LYFT',
 };
 const STATUS_TONE: Record<string, string> = { draft: 'neutral', scheduled: 'info', sending: 'warning', sent: 'success', cancelled: 'danger' };
 export const CHANNEL_META: Record<string, { label: string; icon: ReactNode }> = {
@@ -18,6 +19,16 @@ export const CHANNEL_META: Record<string, { label: string; icon: ReactNode }> = 
   email: { label: 'Email', icon: <Mail size={14} /> }, push: { label: 'App push', icon: <Bell size={14} /> },
 };
 const PLACEHOLDERS = ['first_name', 'plan', 'expiry_date', 'gym', 'branch', 'offer_code', 'offer_valid_until', 'referral_code', 'points'];
+const PASS_PLACEHOLDERS = ['pass_code', 'pass_valid_until', 'pass_link'];
+// what each value looks like for one member, in previews
+const SAMPLE: Record<string, string> = {
+  first_name: 'Priya', full_name: 'Priya Sharma', member_code: 'LG-0388', plan: 'Quarterly', expiry_date: '12 Oct 2025', gym: 'LYFT', branch: 'Marripalem',
+  referral_code: 'A1B2C3D', points: '1,240', pass_code: 'I-48213', pass_valid_until: '24 Dec 2026', pass_link: 'lyft…/i/I-48213',
+};
+const sample = (k: string, f: { offerCode?: string; offerValidUntil?: string }) =>
+  k === 'offer_code' ? f.offerCode || 'CODE' : k === 'offer_valid_until' ? (f.offerValidUntil ? date(f.offerValidUntil) : '–') : SAMPLE[k] ?? '';
+const fillBlanks = (text: string, values: string[]) => text.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => values[Number(n) - 1] || `{{${n}}}`);
+const orNull = (v?: string | null) => (v && v.trim() ? v.trim() : null);
 const errMsg = (e: unknown) => (e instanceof ApiError ? (Array.isArray(e.details) ? `${(e.details as any)[0].path ?? ''} ${(e.details as any)[0].message}`.trim() : e.message) : 'Something went wrong');
 const audienceLabel = (a: any, meta?: any) =>
   a.kind === 'preset' ? meta?.presets.find((p: any) => p.key === a.key)?.label ?? a.key
@@ -34,6 +45,41 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
     name: campaign?.name ?? '', type: campaign?.type ?? 'membership_promotion', audience: campaign?.audience ?? { kind: 'preset', key: 'expiring' },
     branchIds: campaign?.branch_ids ?? me?.branches.map((b) => b.id) ?? [], channels: campaign?.channels ?? ['whatsapp', 'push'], subject: campaign?.subject ?? '',
     body: campaign?.body ?? 'Hi {{first_name}}, ', offerCode: campaign?.offer_code ?? '', offerValidUntil: campaign?.offer_valid_until ?? '', attributionDays: campaign?.attribution_days ?? 14,
+    whatsappTemplate: (campaign?.whatsapp_template ?? null) as null | { name: string; language: string; body: string[]; headerImage?: string | null },
+    emailLayout: (campaign?.email_layout ?? 'plain') as 'plain' | 'invitation',
+    invite: { headline: '', imageUrl: '', address: '', hours: '', mapUrl: '', ...(campaign?.invite ?? {}) } as Record<string, string>,
+    issuePasses: campaign?.issue_passes ?? false, passValidDays: campaign?.pass_valid_days ?? 30,
+  });
+  const { data: templates } = useQuery({ queryKey: ['wa-templates'], queryFn: () => api.get<any[]>('/messaging/whatsapp/templates') });
+  const approved = (templates ?? []).filter((t) => t.status === 'APPROVED');
+  const tpl = f.whatsappTemplate ? approved.find((t) => t.name === f.whatsappTemplate!.name && t.language === f.whatsappTemplate!.language) : null;
+  const [emailPreview, setEmailPreview] = useState<string | null>(null);
+  // an invitation: WhatsApp and the designed email, a pass for each person, the most recent lapsed members first
+  const setType = (type: string) => setF(type === 'invitation' && !campaign
+    ? {
+      ...f, type, channels: ['whatsapp', 'email'], emailLayout: 'invitation', issuePasses: true, attributionDays: 30, audience: { kind: 'preset', key: 'ended_1y' },
+      // the people to invite are the other branches' (LYFT's own members are already there)
+      branchIds: (me?.branches ?? []).filter((b) => !b.app_enabled).map((b) => b.id),
+      body: /^\s*(hi|hello)\b/i.test(f.body) && f.body.trim().length < 25
+        ? 'We’ve opened LYFT, our new gym in Visakhapatnam, and we’d love you to see it.\n\nYour first visit is on us: show your pass at the front desk.'
+        : f.body,
+      subject: f.subject || 'You’re invited to the new LYFT, {{first_name}}',
+    }
+    : { ...f, type });
+  const pickTemplate = (key: string) => {
+    const t = approved.find((x) => `${x.name}|${x.language}` === key);
+    setF({ ...f, whatsappTemplate: t ? { name: t.name, language: t.language, body: Array.from({ length: t.vars }, (_, i) => (i === 0 ? 'first_name' : '')), headerImage: null } : null });
+  };
+  const previewEmail = async () => {
+    try {
+      const r = await api.post<{ html: string }>('/campaigns/preview-email', payload());
+      setEmailPreview(r.html);
+    } catch (e) { setError(errMsg(e)); }
+  };
+  const payload = () => ({
+    ...f, subject: f.subject || null, offerCode: f.offerCode || null, offerValidUntil: f.offerValidUntil || null,
+    whatsappTemplate: f.channels.includes('whatsapp') && f.whatsappTemplate ? { ...f.whatsappTemplate, headerImage: orNull(f.whatsappTemplate.headerImage) } : null,
+    invite: f.emailLayout === 'invitation' ? Object.fromEntries(Object.entries(f.invite).map(([k, v]) => [k, orNull(v)])) : null,
   });
   const [when, setWhen] = useState<'now' | 'later' | 'draft'>('draft');
   const [at, setAt] = useState('');
@@ -43,7 +89,7 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
   const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const save = useMutation({
     mutationFn: async () => {
-      const body = { ...f, subject: f.subject || null, offerCode: f.offerCode || null, offerValidUntil: f.offerValidUntil || null };
+      const body = payload();
       const id = campaign ? (await api.put(`/campaigns/${campaign.id}`, body), campaign.id) : (await api.post<any>('/campaigns', body)).id;
       if (when === 'now') return { id, sent: await api.post<any>(`/campaigns/${id}/send`) };
       if (when === 'later') await api.post(`/campaigns/${id}/schedule`, { at: new Date(`${at}:00+05:30`).toISOString() });
@@ -70,7 +116,7 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
           {error && <Alert>{error}</Alert>}
           <div className="form-grid">
             <Field label="Campaign name" className="full"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Diwali offer · 20% off annual plans" /></Field>
-            <Field label="Type"><select className="select" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{Object.entries(CAMPAIGN_TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+            <Field label="Type"><select className="select" value={f.type} onChange={(e) => setType(e.target.value)}>{Object.entries(CAMPAIGN_TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
             <Field label="Measure results for" hint="Payments within this window count as conversions"><select className="select" value={f.attributionDays} onChange={(e) => setF({ ...f, attributionDays: Number(e.target.value) })}>{[7, 14, 30].map((d) => <option key={d} value={d}>{d} days</option>)}</select></Field>
           </div>
           <div className="section-label">Audience</div>
@@ -88,9 +134,48 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
           <div className="chips">{Object.entries(CHANNEL_META).map(([k, m]) => <button type="button" key={k} className={`chip ${f.channels.includes(k) ? 'on' : ''}`} onClick={() => setF({ ...f, channels: toggle(f.channels, k) })}>{m.icon}{m.label}</button>)}</div>
           <div className="section-label">Message</div>
           {f.channels.includes('email') && <Field label="Email subject"><input className="input" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>}
-          <Field label="Body" hint={<span>Insert: {PLACEHOLDERS.map((p) => <button key={p} type="button" className="linkish" onClick={() => insert(p)}>{p}</button>)}</span>}>
+          <Field label={f.channels.includes('whatsapp') && tpl ? 'Body (email and other channels)' : 'Body'} hint={<span>Insert: {[...PLACEHOLDERS, ...(f.issuePasses ? PASS_PLACEHOLDERS : [])].map((p) => <button key={p} type="button" className="linkish" onClick={() => insert(p)}>{p}</button>)}</span>}>
             <textarea className="textarea" rows={5} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />
           </Field>
+          <label className="check"><input type="checkbox" checked={f.issuePasses} onChange={(e) => setF({ ...f, issuePasses: e.target.checked })} />Give each member a pass to LYFT: one free visit, scanned at the front desk</label>
+          {f.issuePasses && <Field label="Pass valid for" hint="Nobody gets a second invitation pass, and anyone whose phone already had a free day pass is skipped">
+            <select className="select" value={f.passValidDays} onChange={(e) => setF({ ...f, passValidDays: Number(e.target.value) })}>{[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}</select>
+          </Field>}
+          {f.channels.includes('whatsapp') && <>
+            <div className="section-label">WhatsApp template</div>
+            <Field label="Approved template" hint={approved.length ? 'Meta only delivers messages a business starts in a template it has approved' : 'No approved templates yet: make them in Meta’s WhatsApp Manager, then sync them under Communication › Channels. Without one, WhatsApp messages wait in the outbox for staff.'}>
+              <select className="select" value={f.whatsappTemplate ? `${f.whatsappTemplate.name}|${f.whatsappTemplate.language}` : ''} onChange={(e) => pickTemplate(e.target.value)}>
+                <option value="">None: staff send by hand</option>
+                {approved.map((t) => <option key={`${t.name}|${t.language}`} value={`${t.name}|${t.language}`}>{t.name} · {t.language}</option>)}
+              </select>
+            </Field>
+            {tpl && f.whatsappTemplate && <div className="stack" style={{ gap: 8 }}>
+              {f.whatsappTemplate.body.map((v, i) => (
+                <Field key={i} label={`Fill {{${i + 1}}} with`}>
+                  <select className="select" value={v} onChange={(e) => { const body = [...f.whatsappTemplate!.body]; body[i] = e.target.value; setF({ ...f, whatsappTemplate: { ...f.whatsappTemplate!, body } }); }}>
+                    <option value="">Choose…</option>
+                    {[...PLACEHOLDERS, 'full_name', 'member_code', ...(f.issuePasses ? PASS_PLACEHOLDERS : [])].map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </Field>
+              ))}
+              {tpl.header === 'IMAGE' && <Field label="Header picture" hint="Leave empty for the LYFT building"><input className="input" placeholder="https://…" value={f.whatsappTemplate.headerImage ?? ''} onChange={(e) => setF({ ...f, whatsappTemplate: { ...f.whatsappTemplate!, headerImage: e.target.value } })} /></Field>}
+              {tpl.linkButton !== null && <div className="faint" style={{ fontSize: 12.5 }}>Its “{tpl.buttons[tpl.linkButton]?.text}” button opens each person’s own pass{f.issuePasses ? '' : ': turn on passes above'}.</div>}
+            </div>}
+          </>}
+          {f.channels.includes('email') && <>
+            <div className="section-label">Email</div>
+            <div className="cust-toggle" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+              {[['plain', 'Plain text'], ['invitation', 'Designed invitation']].map(([k, l]) => <button key={k} type="button" className={f.emailLayout === k ? 'on' : ''} onClick={() => setF({ ...f, emailLayout: k as any })}>{l}</button>)}
+            </div>
+            {f.emailLayout === 'invitation' && <div className="form-grid">
+              <Field label="Headline" className="full"><input className="input" value={f.invite.headline} onChange={(e) => setF({ ...f, invite: { ...f.invite, headline: e.target.value } })} placeholder="You’re invited to the new LYFT" /></Field>
+              <Field label="Address" className="full"><input className="input" value={f.invite.address} onChange={(e) => setF({ ...f, invite: { ...f.invite, address: e.target.value } })} placeholder="The LYFT branch’s address if empty" /></Field>
+              <Field label="Opening hours"><input className="input" value={f.invite.hours} onChange={(e) => setF({ ...f, invite: { ...f.invite, hours: e.target.value } })} placeholder="Open 5am to 11pm, every day" /></Field>
+              <Field label="Map link"><input className="input" value={f.invite.mapUrl} onChange={(e) => setF({ ...f, invite: { ...f.invite, mapUrl: e.target.value } })} placeholder="https://maps.app.goo.gl/…" /></Field>
+              <Field label="Picture" className="full" hint="Leave empty for the LYFT building"><input className="input" value={f.invite.imageUrl} onChange={(e) => setF({ ...f, invite: { ...f.invite, imageUrl: e.target.value } })} placeholder="https://…" /></Field>
+              <div className="full"><Button icon={<Eye />} onClick={previewEmail}>Preview the email</Button></div>
+            </div>}
+          </>}
           <div className="form-grid">
             <Field label="Offer code (optional)"><input className="input" value={f.offerCode} onChange={(e) => setF({ ...f, offerCode: e.target.value.toUpperCase() })} placeholder="DIWALI20" /></Field>
             <Field label="Offer valid until"><input className="input" type="date" value={f.offerValidUntil ?? ''} onChange={(e) => setF({ ...f, offerValidUntil: e.target.value })} /></Field>
@@ -118,9 +203,35 @@ function CampaignEditor({ campaign, onClose }: { campaign?: any; onClose: () => 
             )}
           </Card>
           <Card title="Preview" icon={<MessageCircle />}>
-            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => ({ first_name: 'Priya', plan: 'Quarterly', expiry_date: '12 Oct 2026', gym: 'LYFT GO', branch: 'LYFT', offer_code: f.offerCode || 'CODE', offer_valid_until: f.offerValidUntil ? date(f.offerValidUntil) : '–', referral_code: 'A1B2C3D', points: '1,240' } as Record<string, string>)[k] ?? '')}</div>
+            {tpl && f.whatsappTemplate && f.channels.includes('whatsapp') && <>
+              <div className="faint" style={{ fontSize: 12, marginBottom: 6 }}>WhatsApp</div>
+              <div className="bubble">
+                {tpl.header === 'IMAGE' && <img src={f.whatsappTemplate.headerImage || '/brand/lyft-building.jpg'} alt="" style={{ width: '100%', borderRadius: 8, marginBottom: 8, display: 'block' }} />}
+                {fillBlanks(tpl.text, f.whatsappTemplate.body.map((k) => sample(k, f)))}
+                {tpl.footer && <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>{tpl.footer}</div>}
+              </div>
+              {tpl.buttons.length > 0 && <div className="chips" style={{ marginTop: 6 }}>{tpl.buttons.map((b: any, i: number) => <span key={i} className="chip">{b.text}</span>)}</div>}
+              <div className="faint" style={{ fontSize: 12, margin: '12px 0 6px' }}>{f.channels.includes('email') ? 'Email and other channels' : 'Other channels'}</div>
+            </>}
+            <div className="bubble">{f.body.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_: string, k: string) => sample(k, f))}</div>
           </Card>
         </div>
+      </div>
+      {emailPreview !== null && <EmailPreview html={emailPreview} onClose={() => setEmailPreview(null)} />}
+    </Dialog>
+  );
+}
+
+/** The designed email as one member would get it, in a frame (its styles stay inside). */
+function EmailPreview({ html, onClose }: { html: string; onClose: () => void }) {
+  const [width, setWidth] = useState(390);
+  return (
+    <Dialog open wide onClose={onClose} title="Email preview" sub="A sample member, with a sample pass the front desk won’t accept"
+      footer={<><div className="cust-toggle" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginRight: 'auto' }}>
+        {[[390, 'Phone'], [680, 'Desktop']].map(([w, l]) => <button key={w} type="button" className={width === w ? 'on' : ''} onClick={() => setWidth(Number(w))}>{l}</button>)}
+      </div><Button onClick={onClose}>Close</Button></>}>
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <iframe title="Email preview" srcDoc={html} sandbox="allow-same-origin" style={{ width, maxWidth: '100%', height: '70vh', border: '1px solid var(--line)', borderRadius: 12, background: '#1B1714' }} />
       </div>
     </Dialog>
   );
@@ -146,6 +257,14 @@ export function CampaignDetail() {
     },
     onError: (e) => toast('error', errMsg(e)),
   });
+  const test = useMutation({
+    mutationFn: () => api.post<{ results: { channel: string; ok: boolean; to?: string; error?: string }[] }>(`/campaigns/${id}/test`),
+    onSuccess: (r) => {
+      for (const x of r.results) toast(x.ok ? 'success' : 'error', `${CHANNEL_META[x.channel]?.label ?? x.channel}: ${x.ok ? `test sent to ${x.to}` : x.error}`);
+    },
+    onError: (e) => toast('error', errMsg(e)),
+  });
+  const [emailPreview, setEmailPreview] = useState<string | null>(null);
   useEffect(() => setPage(1), [filter]);
   if (error) return <div className="page"><Empty title="Campaign not found" /></div>;
   if (!c) return <div className="page"><Skeleton h={160} /><Skeleton h={360} /></div>;
@@ -168,6 +287,7 @@ export function CampaignDetail() {
         {manage && <div className="actions">
           {['draft', 'scheduled'].includes(c.status) && <><Button icon={<Send />} variant="primary" onClick={() => confirm('Send this campaign now?') && act.mutate({ path: `/campaigns/${c.id}/send` })}>Send now</Button><Button onClick={() => setEditing(true)}>Edit</Button></>}
           {(['draft', 'scheduled'].includes(c.status) || (c.status === 'sent' && c.queued > 0)) && <Button variant="ghost" icon={<X />} onClick={() => confirm(c.status === 'sent' ? 'Stop messages that haven’t gone out yet?' : 'Cancel this campaign?') && act.mutate({ path: `/campaigns/${c.id}/cancel` })}>{c.status === 'sent' ? 'Stop unsent' : 'Cancel'}</Button>}
+          {(c.channels.includes('whatsapp') || c.channels.includes('email')) && <Button variant="ghost" icon={<FlaskConical />} loading={test.isPending} onClick={() => test.mutate()}>Send a test to me</Button>}
           <Button variant="ghost" icon={<Copy />} onClick={() => act.mutate({ path: `/campaigns/${c.id}/duplicate` })}>Duplicate</Button>
         </div>}
       </div>
@@ -179,6 +299,12 @@ export function CampaignDetail() {
             <section className="card kpi"><div className="label"><Target />Converted</div><div className="value">{number(c.conversions)}</div><div className="compare">{convRate}% paid or joined within {c.attribution_days} days</div></section>
             <section className="card kpi hero"><div className="label"><IndianRupee />Influenced revenue</div><div className="value">{money(c.revenue)}</div><div className="compare">payments by recipients in the window</div></section>
           </div>
+          {c.engagement && (c.engagement.delivered > 0 || c.engagement.passes_issued > 0) && <div className="grid g-4">
+            <section className="card kpi"><div className="label"><CheckCheck />Delivered</div><div className="value">{number(c.engagement.delivered)}</div><div className="compare">{number(c.engagement.read)} read on WhatsApp</div></section>
+            <section className="card kpi"><div className="label"><MousePointerClick />Opened their pass</div><div className="value">{number(c.engagement.clicked)}</div><div className="compare">from the WhatsApp button or the email</div></section>
+            {c.issue_passes && <section className="card kpi hero"><div className="label"><Ticket />Came in with the pass</div><div className="value">{number(c.engagement.passes_used)}</div><div className="compare">of {number(c.engagement.passes_issued)} passes given</div></section>}
+            <section className="card kpi"><div className="label"><UserX />Opted out since</div><div className="value">{number(c.engagement.opted_out)}</div><div className="compare">said “Stop”, unsubscribed or marked spam</div></section>
+          </div>}
           <div className="grid g-dash-1">
             <Card title="Revenue from recipients after sending" icon={<IndianRupee />} sub={`Daily, over the ${c.attribution_days}-day window`}>
               {c.daily.length ? <Bars data={c.daily.map((d: any) => ({ key: d.date, value: Number(d.value) }))} height={180} highlightLast={false} label={(k) => new Date(k).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} valueLabel={(v) => money(v)} /> : <Empty title="No data yet" />}
@@ -198,11 +324,20 @@ export function CampaignDetail() {
           </div>
         </>
       ) : <Alert tone="info">{c.status === 'scheduled' ? `Goes out ${dateTime(c.scheduled_at)}.` : c.status === 'cancelled' ? 'This campaign was cancelled.' : 'Draft: nothing has been sent.'} Results appear here once it’s sent.</Alert>}
-      <Card title="Message" icon={<MessageCircle />}>
+      <Card title="Message" icon={<MessageCircle />} actions={c.channels.includes('email') && c.email_layout === 'invitation' ? <Button size="sm" variant="ghost" icon={<Eye />} onClick={async () => {
+        try {
+          const r = await api.post<{ html: string }>('/campaigns/preview-email', { subject: c.subject, body: c.body, offerCode: c.offer_code, offerValidUntil: c.offer_valid_until, invite: c.invite, issuePasses: c.issue_passes, passValidDays: c.pass_valid_days });
+          setEmailPreview(r.html);
+        } catch (e) { toast('error', errMsg(e)); }
+      }}>Email preview</Button> : undefined}>
         {c.subject && <div className="faint" style={{ marginBottom: 6 }}>Subject: {c.subject}</div>}
         <div className="bubble">{c.body}</div>
         {c.offer_code && <div className="faint" style={{ marginTop: 8, fontSize: 13 }}>Offer <span className="code-chip">{c.offer_code}</span>{c.offer_valid_until ? ` · valid till ${date(c.offer_valid_until)}` : ''}</div>}
+        {(c.whatsapp_template || c.issue_passes || c.email_layout === 'invitation') && <div className="faint" style={{ marginTop: 8, fontSize: 13 }}>
+          {[c.whatsapp_template && `WhatsApp template ${c.whatsapp_template.name}`, c.email_layout === 'invitation' && 'designed invitation email', c.issue_passes && `a pass to LYFT for each member, valid ${c.pass_valid_days} days`].filter(Boolean).join(' · ')}
+        </div>}
       </Card>
+      {emailPreview !== null && <EmailPreview html={emailPreview} onClose={() => setEmailPreview(null)} />}
       {c.status === 'sent' && (
         <section className="card">
           <div className="toolbar"><b style={{ marginRight: 8 }}>Recipients</b>

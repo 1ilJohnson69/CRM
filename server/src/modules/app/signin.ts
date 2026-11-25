@@ -42,8 +42,8 @@ const TEN = (col: string) => `right(regexp_replace(COALESCE(${col}, ''), '\\D', 
 
 const codeHash = (ten: string, code: string) => crypto.createHmac('sha256', config.jwtSecret).update(`signin:${ten}:${code}`).digest('hex');
 const passKey = () => crypto.createHmac('sha256', config.jwtSecret).update('lyft-go/day-pass').digest();
-const passSignature = (body: string) => crypto.createHmac('sha256', passKey()).update(body).digest('hex').slice(0, 16);
-const sameText = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+export const passSignature = (body: string) => crypto.createHmac('sha256', passKey()).update(body).digest('hex').slice(0, 16);
+export const sameText = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** The single organisation this deployment serves. */
 async function orgId(db: Db = pool): Promise<string> {
@@ -53,7 +53,7 @@ async function orgId(db: Db = pool): Promise<string> {
 }
 
 /** The branch the app is about (LYFT): where app enquiries and day passes belong. */
-async function appBranch(org: string, db: Db = pool) {
+export async function appBranch(org: string, db: Db = pool) {
   return one<{ id: string; name: string }>(
     `SELECT id, name FROM branches WHERE organization_id = $1 AND app_enabled AND is_active ORDER BY created_at LIMIT 1`, [org], db);
 }
@@ -89,7 +89,7 @@ const appStatus = (s: string) =>
   s === 'active' || s === 'frozen' ? 'member' : s === 'expiring_soon' ? 'expiring' : s === 'expired' || s === 'cancelled' ? 'expired' : 'signed-in';
 
 const PASS_COLS = `id, branch_id, code, phone, user_id, lead_id, claimed_on, valid_until, used_at, used_at::date AS used_on, (valid_until < current_date) AS ran_out`;
-function passPayload(p: { code: string; valid_until: string }) {
+export function passPayload(p: { code: string; valid_until: string }) {
   const body = `LYFT|trial|${p.code}|${p.valid_until}`;
   return `${body}|s=${passSignature(body)}`;
 }
@@ -232,7 +232,7 @@ appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {
     const ref = `signin-${crypto.randomUUID()}`;
     let sent = false;
     try {
-      sent = (await sendDirect('whatsapp', e164(ten), text, ref)) || (await sendDirect('sms', e164(ten), text, ref));
+      sent = (await sendDirect('whatsapp', e164(ten), text, ref, { code })) || (await sendDirect('sms', e164(ten), text, ref));
     } catch {
       throw new HttpError(502, 'send_failed', "We couldn't send the code. Try again in a minute.");
     }
@@ -455,11 +455,16 @@ appAccountRouter.post('/day-pass', async (req, res) => {
 export const dayPassesRouter = Router();
 
 const passState = (p: any) => (p.used_at ? 'used' : p.ran_out ? 'expired' : p.claimed_on > today() ? 'not-yet' : 'valid');
+// An invitation pass (source 'invitation') belongs to a member of another branch or a former member, and carries the
+// campaign that sent it and its offer, so the desk can greet them and honour it.
 const DESK_PASS = `SELECT dp.id, dp.branch_id, dp.code, dp.phone, dp.claimed_on, dp.valid_until, dp.used_at, dp.used_at::date AS used_on,
-         (dp.valid_until < current_date) AS ran_out, dp.lead_id, COALESCE(l.full_name, u.full_name) AS name, b.name AS branch_name,
-         ub.full_name AS used_by_name
+         (dp.valid_until < current_date) AS ran_out, dp.lead_id, COALESCE(l.full_name, u.full_name, iu.full_name) AS name, b.name AS branch_name,
+         ub.full_name AS used_by_name, dp.source, cp.name AS campaign_name, cp.offer_code, cp.offer_valid_until,
+         im.member_code, ib.name AS member_branch
     FROM day_passes dp JOIN branches b ON b.id = dp.branch_id
-    LEFT JOIN leads l ON l.id = dp.lead_id LEFT JOIN users u ON u.id = dp.user_id LEFT JOIN users ub ON ub.id = dp.used_by`;
+    LEFT JOIN leads l ON l.id = dp.lead_id LEFT JOIN users u ON u.id = dp.user_id LEFT JOIN users ub ON ub.id = dp.used_by
+    LEFT JOIN members im ON im.id = dp.member_id LEFT JOIN users iu ON iu.id = im.user_id LEFT JOIN branches ib ON ib.id = im.branch_id
+    LEFT JOIN campaigns cp ON cp.id = dp.campaign_id`;
 const deskJson = (p: any) => ({ ...p, state: passState(p) });
 
 dayPassesRouter.get('/', can('attendance.read'), async (req, res) => {
@@ -470,7 +475,7 @@ dayPassesRouter.get('/', can('attendance.read'), async (req, res) => {
   res.json(q.state === 'all' ? all : all.filter((p) => p.state === q.state));
 });
 
-/** Read a scanned or typed pass: `LYFT|trial|T-4821|2026-11-18|s=…`, or just `T-4821`. */
+/** Read a scanned or typed pass: `LYFT|trial|T-4821|2026-11-18|s=…`, or just `T-4821` (an invitation's: `I-48213`). */
 dayPassesRouter.post('/check', can('attendance.checkin'), async (req, res) => {
   const raw = z.object({ code: z.string().trim().min(3).max(200) }).parse(req.body).code;
   let code: string;
@@ -486,9 +491,9 @@ dayPassesRouter.post('/check', can('attendance.checkin'), async (req, res) => {
     if (!p || p.valid_until !== parts[3] || !auth(req).branchIds.includes(p.branch_id)) return res.json({ genuine: false, pass: null });
     return res.json({ genuine: true, pass: deskJson(p) });
   }
-  const m = raw.toUpperCase().replace(/\s/g, '').match(/^T-?(\d{4,5})$/);
+  const m = raw.toUpperCase().replace(/\s/g, '').match(/^([TI])-?(\d{4,5})$/);
   if (!m) throw badRequest('That isn’t a day pass code');
-  code = `T-${m[1]}`;
+  code = `${m[1]}-${m[2]}`;
   const p = await one(`${DESK_PASS} WHERE dp.organization_id = $1 AND dp.code = $2`, [auth(req).orgId, code]);
   // A pass from another branch is invisible here, the same as a pass that doesn't exist.
   if (!p || !auth(req).branchIds.includes(p.branch_id)) throw notFound('Day pass');

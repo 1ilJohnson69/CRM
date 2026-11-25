@@ -5,10 +5,15 @@ import { auth, branchScope, can } from '../../lib/auth.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { isoDate, paginationSchema, paged, uuid } from '../../lib/http.js';
+import { config } from '../../config.js';
+import { addToDate, today } from '../../lib/http.js';
 import { compileRules, SEGMENT_FROM, segmentRules, type SegmentRules } from '../crm/segments.js';
-import { channelStatus, enqueueMessage } from '../messaging/service.js';
+import { sendEmail, sesConnected } from '../messaging/email.js';
+import { channelStatus, enqueueMessage, PLACEHOLDERS, render, type MessagePayload } from '../messaging/service.js';
+import { approvedTemplate, sendTemplate, whatsappCloud, type TemplatePayload } from '../messaging/whatsapp.js';
+import { fmtDay, invitationEmailFor, issueInvitationPass, passToken, passUrl, SAMPLE_PASS_CODE, unsubscribeUrl, type InvitationPass } from './invitations.js';
 
-export const CAMPAIGN_TYPES = ['membership_promotion', 'renewal', 'referral', 'festival_offer', 'birthday', 'reactivation', 'lead'] as const;
+export const CAMPAIGN_TYPES = ['membership_promotion', 'renewal', 'referral', 'festival_offer', 'birthday', 'reactivation', 'lead', 'invitation'] as const;
 const LEAD_STAGES = ['new', 'contacted', 'interested', 'trial_booked', 'trial_completed', 'negotiation', 'lost'] as const;
 
 /** Ready-made audiences from the spec, expressed in the same rule vocabulary as saved segments. */
@@ -23,6 +28,10 @@ export const PRESETS: Record<string, { label: string; rules: SegmentRules }> = {
   class: { label: 'Class members', rules: { hasClassAccess: true } },
   birthday_month: { label: 'Birthdays this month', rules: { birthdayThisMonth: true } },
   referrers: { label: 'Members who referred someone', rules: { referredSomeone: true } },
+  // a win-back invitation goes out in waves, most recent first
+  ended_1y: { label: 'Membership ended in the last year', rules: { statuses: ['expired'], expiredWithinDays: 365 } },
+  ended_1to2y: { label: 'Membership ended 1–2 years ago', rules: { statuses: ['expired'], expiredWithinDays: 730, endedMoreThanDays: 365 } },
+  ended_earlier: { label: 'Ended over 2 years ago, or never had a plan', rules: { endedMoreThanDays: 730 } },
 };
 
 const audienceSchema = z.discriminatedUnion('kind', [
@@ -43,7 +52,35 @@ const campaignSchema = z.object({
   offerCode: z.string().trim().max(30).optional().nullable(),
   offerValidUntil: isoDate.optional().nullable(),
   attributionDays: z.coerce.number().int().min(1).max(90).default(14),
+  // WhatsApp through Meta: an approved template, each {{n}} filled from a placeholder
+  whatsappTemplate: z.object({
+    name: z.string().trim().min(1).max(512),
+    language: z.string().trim().min(2).max(15),
+    body: z.array(z.enum(PLACEHOLDERS)).max(20),
+    headerImage: z.string().url().max(500).optional().nullable(),
+  }).optional().nullable(),
+  emailLayout: z.enum(['plain', 'invitation']).default('plain'),
+  invite: z.object({
+    headline: z.string().trim().max(120).optional().nullable(),
+    imageUrl: z.string().url().max(500).optional().nullable(),
+    address: z.string().trim().max(300).optional().nullable(),
+    hours: z.string().trim().max(120).optional().nullable(),
+    mapUrl: z.string().url().max(500).optional().nullable(),
+  }).optional().nullable(),
+  issuePasses: z.boolean().default(false),
+  passValidDays: z.coerce.number().int().min(1).max(90).default(30),
 });
+type CampaignInput = z.infer<typeof campaignSchema>;
+
+/** A WhatsApp template must be approved and synced, with one placeholder per {{n}}; a pass link needs passes on. */
+async function checkTemplate(orgId: string, b: CampaignInput) {
+  if (!b.whatsappTemplate || !b.channels.includes('whatsapp')) return null;
+  const t = await approvedTemplate(orgId, b.whatsappTemplate.name, b.whatsappTemplate.language);
+  if (!t) throw badRequest('Pick an approved WhatsApp template (sync them under Communication › Channels)');
+  if (b.whatsappTemplate.body.length !== t.shape.vars) throw badRequest(`This template has ${t.shape.vars} blanks to fill: choose a value for each`);
+  if (t.shape.linkButton !== null && !b.issuePasses) throw badRequest('This template’s button opens each person’s pass: turn on passes');
+  return { ...b.whatsappTemplate, headerImage: t.shape.header === 'IMAGE' ? b.whatsappTemplate.headerImage || `${config.publicUrl}/brand/lyft-building.jpg` : null };
+}
 
 /** Members or leads in the audience, within the campaign's branches. */
 export async function resolveAudience(orgId: string, audience: Audience, branchIds: string[]) {
@@ -94,6 +131,27 @@ export const campaignsRouter = Router();
 campaignsRouter.get('/meta', can('marketing.read'), async (req, res) => {
   const segments = await query(`SELECT id, name, description FROM segments WHERE organization_id = $1 ORDER BY is_system DESC, name`, [auth(req).orgId]);
   res.json({ presets: Object.entries(PRESETS).map(([key, p]) => ({ key, label: p.label })), segments, stages: LEAD_STAGES });
+});
+
+/** Stand-in values for previews and test sends: what one member would see. */
+const sampleVars = (o: { offerCode?: string | null; offerValidUntil?: string | null; passValidDays?: number }) => ({
+  first_name: 'Priya', full_name: 'Priya Sharma', member_code: 'LG-0388', plan: 'Quarterly', expiry_date: '12 Oct 2025', days_left: '', amount_due: '',
+  gym: 'LYFT', branch: 'Marripalem', branch_phone: '', referral_code: '', points: '',
+  offer_code: o.offerCode ?? '', offer_valid_until: o.offerValidUntil ? fmtDay(o.offerValidUntil) : '',
+  pass_code: SAMPLE_PASS_CODE, pass_valid_until: fmtDay(addToDate(today(), 'day', (o.passValidDays ?? 30) - 1)), pass_link: `${config.publicUrl}/i/sample`,
+} as Record<string, string>);
+const samplePass = (days = 30): InvitationPass => ({ id: 'sample', code: SAMPLE_PASS_CODE, valid_until: addToDate(today(), 'day', days - 1) });
+const NOBODY = '00000000-0000-0000-0000-000000000000';
+
+/** The designed invitation email as one member would get it (a sample pass, sample name). */
+campaignsRouter.post('/preview-email', can('marketing.read'), async (req, res) => {
+  const b = campaignSchema.pick({ subject: true, body: true, offerCode: true, offerValidUntil: true, invite: true, issuePasses: true, passValidDays: true }).parse(req.body);
+  const vars = sampleVars(b);
+  const e = await invitationEmailFor(pool, {
+    orgId: auth(req).orgId, subject: b.subject ? render(b.subject, vars) : null, body: render(b.body, vars), invite: b.invite ?? null, vars,
+    offerCode: b.offerCode, offerValidUntil: b.offerValidUntil, pass: b.issuePasses ? samplePass(b.passValidDays) : null, who: { memberId: NOBODY },
+  });
+  res.json({ html: e.html });
 });
 
 campaignsRouter.post('/preview', can('marketing.read'), async (req, res) => {
@@ -181,17 +239,33 @@ campaignsRouter.get('/:id', can('marketing.read'), async (req, res) => {
       : Promise.resolve([]),
   ]);
   const branches = await query(`SELECT id, name FROM branches WHERE id = ANY($1)`, [c.branch_ids]);
-  res.json({ ...c, branches, byChannel, recipients: paged(recipients, q.page, q.pageSize), daily });
+  // what the providers reported back, the invitation passes, and who has opted out since
+  const engagement = await one(
+    `SELECT count(*) FILTER (WHERE l.delivered_at IS NOT NULL OR l.status = 'delivered')::int AS delivered,
+            count(*) FILTER (WHERE l.read_at IS NOT NULL)::int AS read,
+            count(*) FILTER (WHERE l.clicked_at IS NOT NULL)::int AS clicked,
+            (SELECT count(*) FROM day_passes dp WHERE dp.campaign_id = $1)::int AS passes_issued,
+            (SELECT count(*) FROM day_passes dp WHERE dp.campaign_id = $1 AND dp.used_at IS NOT NULL)::int AS passes_used,
+            (SELECT count(DISTINCT COALESCE(cr2.member_id, cr2.lead_id)) FROM campaign_recipients cr2
+               LEFT JOIN members m2 ON m2.id = cr2.member_id LEFT JOIN leads l2 ON l2.id = cr2.lead_id
+              WHERE cr2.campaign_id = $1 AND cr2.status <> 'skipped' AND COALESCE(m2.marketing_opt_out, l2.marketing_opt_out))::int AS opted_out
+       FROM campaign_recipients cr JOIN communication_logs l ON l.id = cr.communication_log_id WHERE cr.campaign_id = $1`,
+    [c.id],
+  );
+  res.json({ ...c, branches, byChannel, recipients: paged(recipients, q.page, q.pageSize), daily, engagement });
 });
 
 campaignsRouter.post('/', can('marketing.manage'), async (req, res) => {
   const b = campaignSchema.parse(req.body);
   const branchIds = scopeBranches(req, b.branchIds);
+  const template = await checkTemplate(auth(req).orgId, b);
   const row = await tx(async (c) => {
     const r = await one(
-      `INSERT INTO campaigns (organization_id, name, type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [auth(req).orgId, b.name, b.type, JSON.stringify(b.audience), branchIds, b.channels, b.subject ?? null, b.body, b.offerCode ?? null, b.offerValidUntil ?? null, b.attributionDays, auth(req).userId], c);
+      `INSERT INTO campaigns (organization_id, name, type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, created_by,
+                              whatsapp_template, email_layout, invite, issue_passes, pass_valid_days)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+      [auth(req).orgId, b.name, b.type, JSON.stringify(b.audience), branchIds, b.channels, b.subject ?? null, b.body, b.offerCode ?? null, b.offerValidUntil ?? null, b.attributionDays, auth(req).userId,
+        template ? JSON.stringify(template) : null, b.emailLayout, b.invite ? JSON.stringify(b.invite) : null, b.issuePasses, b.passValidDays], c);
     await audit(c, req, { action: 'campaign.created', entityType: 'campaign', entityId: r.id, summary: `Campaign “${b.name}” drafted` });
     return r;
   });
@@ -204,17 +278,49 @@ campaignsRouter.put('/:id', can('marketing.manage'), async (req, res) => {
   const c0 = await loadCampaign(req, id);
   if (!['draft', 'scheduled'].includes(c0.status)) throw conflict('Sent campaigns can’t be edited. Duplicate it instead');
   const branchIds = scopeBranches(req, b.branchIds);
+  const template = await checkTemplate(auth(req).orgId, b);
   await pool.query(
-    `UPDATE campaigns SET name=$2, type=$3, audience=$4, branch_ids=$5, channels=$6, subject=$7, body=$8, offer_code=$9, offer_valid_until=$10, attribution_days=$11, updated_at=now() WHERE id=$1`,
-    [id, b.name, b.type, JSON.stringify(b.audience), branchIds, b.channels, b.subject ?? null, b.body, b.offerCode ?? null, b.offerValidUntil ?? null, b.attributionDays],
+    `UPDATE campaigns SET name=$2, type=$3, audience=$4, branch_ids=$5, channels=$6, subject=$7, body=$8, offer_code=$9, offer_valid_until=$10, attribution_days=$11,
+            whatsapp_template=$12, email_layout=$13, invite=$14, issue_passes=$15, pass_valid_days=$16, updated_at=now() WHERE id=$1`,
+    [id, b.name, b.type, JSON.stringify(b.audience), branchIds, b.channels, b.subject ?? null, b.body, b.offerCode ?? null, b.offerValidUntil ?? null, b.attributionDays,
+      template ? JSON.stringify(template) : null, b.emailLayout, b.invite ? JSON.stringify(b.invite) : null, b.issuePasses, b.passValidDays],
   );
   res.status(204).end();
 });
 
+/** A template's wording with its blanks filled, for the log and the staff screens. */
+const fillTemplate = (text: string, values: string[]) => text.replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => values[Number(n) - 1]?.trim() || '–');
+
+/** The WhatsApp template message for one person (the pass, when there is one, fills the link button). */
+function templateFor(t: NonNullable<Awaited<ReturnType<typeof approvedTemplate>>>, cfg: any, vars: Record<string, string>, pass: { code: string; valid_until: string } | null) {
+  const values: string[] = (cfg.body as string[]).map((k) => vars[k] ?? '');
+  const template: TemplatePayload = {
+    name: t.name, language: t.language, body: values,
+    headerImage: t.shape.header === 'IMAGE' ? cfg.headerImage || `${config.publicUrl}/brand/lyft-building.jpg` : null,
+    button: t.shape.linkButton !== null && pass ? { index: t.shape.linkButton, param: passToken(pass) } : null,
+  };
+  return { template, body: fillTemplate(t.shape.text, values) };
+}
+
+/** The email for one person: the designed invitation, or the plain text; both carry an unsubscribe link. */
+async function emailFor(db: any, c: any, vars: Record<string, string>, who: { memberId?: string | null; leadId?: string | null }, pass: InvitationPass | null): Promise<MessagePayload> {
+  const unsub = unsubscribeUrl(who);
+  const text = render(c.body, vars);
+  if (c.email_layout === 'invitation') {
+    const e = await invitationEmailFor(db, {
+      orgId: c.organization_id, subject: c.subject ? render(c.subject, vars) : null, body: text, invite: c.invite, vars,
+      offerCode: c.offer_code, offerValidUntil: c.offer_valid_until, pass, who,
+    });
+    return { html: e.html, text: e.text, unsubscribeUrl: unsub };
+  }
+  return { text: `${text}\n\n—\nUnsubscribe from offers: ${unsub}`, unsubscribeUrl: unsub };
+}
+
 /**
  * Queues the campaign to everyone in the audience on each channel. Push
  * lands in the Member App straight away; WhatsApp/SMS/email go through the
- * outbox (gateway, or the manual queue when none is connected).
+ * outbox (a provider, or the manual queue when none is connected). An invitation
+ * first gives each member their own pass to LYFT; anyone who can't have one is skipped.
  */
 export async function sendCampaign(campaignId: string, actorId: string | null) {
   const c = await one(`UPDATE campaigns SET status = 'sending', updated_at = now() WHERE id = $1 AND status IN ('draft','scheduled') RETURNING *`, [campaignId]);
@@ -224,17 +330,41 @@ export async function sendCampaign(campaignId: string, actorId: string | null) {
     offer_code: c.offer_code ?? '',
     offer_valid_until: c.offer_valid_until ? new Date(`${c.offer_valid_until}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '',
   };
+  const t = c.whatsapp_template && c.channels.includes('whatsapp') ? await approvedTemplate(c.organization_id, c.whatsapp_template.name, c.whatsapp_template.language) : null;
   let queued = 0;
   for (const r of rows) {
     await tx(async (tc) => {
+      const skipAll = async (reason: string) => {
+        for (const ch of c.channels) {
+          await tc.query(`INSERT INTO campaign_recipients (campaign_id, member_id, lead_id, channel, status, skip_reason) VALUES ($1,$2,$3,$4,'skipped',$5)`,
+            [c.id, r.member_id, r.lead_id, ch, reason]);
+        }
+      };
+      let pass: InvitationPass | null = null;
+      if (c.issue_passes && r.member_id) {
+        if (r.opt_out) return skipAll('Opted out of promotions');
+        if (!r.phone && !r.email) return skipAll('No phone or email');
+        const got = await issueInvitationPass(tc, c.organization_id, { id: r.member_id, phone: r.phone }, c.id, c.pass_valid_days);
+        if ('skip' in got) return skipAll(got.skip);
+        pass = got.pass;
+      }
+      const vars = { ...extraVars, ...(pass ? { pass_code: pass.code, pass_valid_until: fmtDay(pass.valid_until), pass_link: passUrl(pass) } : {}) };
+      const who = { memberId: r.member_id, leadId: r.lead_id };
       for (const ch of c.channels) {
+        if (ch === 'whatsapp' && t && t.shape.linkButton !== null && !pass) {
+          await tc.query(`INSERT INTO campaign_recipients (campaign_id, member_id, lead_id, channel, status, skip_reason) VALUES ($1,$2,$3,$4,'skipped',$5)`,
+            [c.id, r.member_id, r.lead_id, ch, 'No pass for the template’s link']);
+          continue;
+        }
+        const build = ch === 'whatsapp' && t ? (v: Record<string, string>) => templateFor(t, c.whatsapp_template, v, pass)
+          : ch === 'email' ? (v: Record<string, string>) => emailFor(tc, c, v, who, pass) : undefined;
         const res = await enqueueMessage(tc, {
           orgId: c.organization_id, memberId: r.member_id, leadId: r.lead_id, channel: ch, subject: c.subject, body: c.body,
-          campaignId: c.id, promotional: true, loggedBy: actorId, extraVars,
+          campaignId: c.id, promotional: true, loggedBy: actorId, extraVars: vars, build,
         });
         await tc.query(
-          `INSERT INTO campaign_recipients (campaign_id, member_id, lead_id, channel, status, skip_reason, communication_log_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-          [c.id, r.member_id, r.lead_id, ch, res.status, res.reason ?? null, res.logId ?? null],
+          `INSERT INTO campaign_recipients (campaign_id, member_id, lead_id, channel, status, skip_reason, communication_log_id, pass_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [c.id, r.member_id, r.lead_id, ch, res.status, res.reason ?? null, res.logId ?? null, pass?.id ?? null],
         );
         if (res.status !== 'skipped') queued++;
       }
@@ -251,6 +381,41 @@ campaignsRouter.post('/:id/send', can('marketing.manage'), async (req, res) => {
   if (!result) throw conflict('This campaign is already being sent');
   await audit(pool, req, { action: 'campaign.sent', entityType: 'campaign', entityId: c.id, summary: `Campaign “${c.name}” sent to ${result.audience} recipients (${result.queued} messages)` });
   res.json(result);
+});
+
+/** Sends the campaign's WhatsApp and email to the staff member themselves, with sample values, straight away. */
+campaignsRouter.post('/:id/test', can('marketing.manage'), async (req, res) => {
+  const c = await loadCampaign(req, uuid.parse(req.params.id));
+  const me = await one(`SELECT full_name, phone, email FROM users WHERE id = $1`, [auth(req).userId]);
+  const branch = await one(`SELECT name FROM branches WHERE id = ANY($1) ORDER BY name LIMIT 1`, [c.branch_ids]);
+  const vars = { ...sampleVars({ offerCode: c.offer_code, offerValidUntil: c.offer_valid_until, passValidDays: c.pass_valid_days }),
+    first_name: String(me?.full_name ?? 'there').split(' ')[0], full_name: me?.full_name ?? '', branch: branch?.name ?? 'LYFT' };
+  const pass = c.issue_passes ? samplePass(c.pass_valid_days) : null;
+  const results: { channel: string; ok: boolean; to?: string; error?: string }[] = [];
+  for (const ch of c.channels as string[]) {
+    try {
+      if (ch === 'whatsapp') {
+        if (!whatsappCloud()) throw new Error('WhatsApp isn’t connected yet');
+        if (!me?.phone) throw new Error('Your staff profile has no phone number');
+        const t = c.whatsapp_template ? await approvedTemplate(c.organization_id, c.whatsapp_template.name, c.whatsapp_template.language) : null;
+        if (!t) throw new Error('Pick an approved WhatsApp template first');
+        await sendTemplate(me.phone, templateFor(t, c.whatsapp_template, vars, pass).template);
+        results.push({ channel: ch, ok: true, to: me.phone });
+      } else if (ch === 'email') {
+        if (!sesConnected()) throw new Error('Email isn’t connected yet');
+        if (!me?.email) throw new Error('Your staff profile has no email address');
+        const e = await emailFor(pool, c, vars, { memberId: NOBODY }, pass);
+        await sendEmail({ to: me.email, subject: `[Test] ${render(c.subject ?? c.name, vars)}`, text: e.text ?? render(c.body, vars), html: e.html ?? null, unsubscribeUrl: e.unsubscribeUrl ?? null });
+        results.push({ channel: ch, ok: true, to: me.email });
+      } else {
+        results.push({ channel: ch, ok: false, error: 'Only WhatsApp and email are sent as tests' });
+      }
+    } catch (err: any) {
+      results.push({ channel: ch, ok: false, error: String(err?.message ?? err) });
+    }
+  }
+  await audit(pool, req, { action: 'campaign.tested', entityType: 'campaign', entityId: c.id, summary: `Test of “${c.name}” sent to ${auth(req).fullName}` });
+  res.json({ results });
 });
 
 campaignsRouter.post('/:id/schedule', can('marketing.manage'), async (req, res) => {
@@ -281,8 +446,10 @@ campaignsRouter.post('/:id/cancel', can('marketing.manage'), async (req, res) =>
 campaignsRouter.post('/:id/duplicate', can('marketing.manage'), async (req, res) => {
   const c = await loadCampaign(req, uuid.parse(req.params.id));
   const row = await one(
-    `INSERT INTO campaigns (organization_id, name, type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, created_by)
-     SELECT organization_id, name || ' (copy)', type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, $2 FROM campaigns WHERE id = $1 RETURNING id`,
+    `INSERT INTO campaigns (organization_id, name, type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, created_by,
+                            whatsapp_template, email_layout, invite, issue_passes, pass_valid_days)
+     SELECT organization_id, name || ' (copy)', type, audience, branch_ids, channels, subject, body, offer_code, offer_valid_until, attribution_days, $2,
+            whatsapp_template, email_layout, invite, issue_passes, pass_valid_days FROM campaigns WHERE id = $1 RETURNING id`,
     [c.id, auth(req).userId],
   );
   res.status(201).json(row);

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Construction, KeyRound } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -22,6 +22,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // only offer the demo staff where this server has them (a practice copy of real members has its own login)
+  const { data: demo } = useQuery({ queryKey: ['auth-demo'], queryFn: () => api.get<{ demo: boolean }>('/auth/demo'), enabled: import.meta.env.DEV, retry: false });
   const submit = async (e?: FormEvent, id = identifier, pw = password) => {
     e?.preventDefault();
     setBusy(true);
@@ -50,7 +52,7 @@ export function LoginPage() {
           <Field label="Email or phone"><input className="input" autoFocus autoComplete="username" placeholder="you@lyftgo.in" value={identifier} onChange={(e) => setIdentifier(e.target.value)} /></Field>
           <Field label="Password"><input className="input" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
           <Button variant="primary" size="lg" className="block" loading={busy} type="submit">Sign in</Button>
-          {import.meta.env.DEV && (
+          {import.meta.env.DEV && demo?.demo && (
             <div className="stack" style={{ gap: 8 }}>
               <div className="section-label">Demo accounts · password Lyft@2026</div>
               <div className="demo-accounts">

@@ -12,7 +12,7 @@ export interface Me {
   must_change_password: boolean;
   all_branches: boolean;
   permissions: string[];
-  branches: { id: string; name: string; code: string }[];
+  branches: { id: string; name: string; code: string; app_enabled?: boolean }[];
   organization: { id: string; name: string; currency: string; expiring_soon_days: number };
 }
 

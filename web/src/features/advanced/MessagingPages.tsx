@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, Clock, ExternalLink, Mail, MessageCircle, Pencil, Play, Plus, PlugZap, RotateCcw, Smartphone, Trash2, Workflow, X, Zap } from 'lucide-react';
+import { Bell, CheckCheck, Clock, ExternalLink, Gauge, Mail, MessageCircle, Pencil, Play, Plus, PlugZap, RefreshCw, RotateCcw, Smartphone, Trash2, Workflow, X, Zap } from 'lucide-react';
 import { api, ApiError, type Paged } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useToast } from '../../lib/ui';
@@ -64,7 +64,7 @@ export function Outbox() {
                 <td className="muted hide-sm" style={{ whiteSpace: 'nowrap' }}>{relative(m.created_at)}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{status === 'queued' && !m.gateway && <>
                   <a className="btn sm" href={openLink(m)} target="_blank" rel="noreferrer" onClick={() => setTimeout(() => act.mutate({ path: 'mark-sent', ids: [m.id] }), 400)}><ExternalLink />Send</a>
-                </>}{m.gateway && status === 'queued' && <span className="faint" style={{ fontSize: 12 }}>Gateway sending…</span>}</td>
+                </>}{m.gateway && status === 'queued' && <span className="faint" style={{ fontSize: 12 }}>Sending automatically…</span>}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -84,6 +84,19 @@ export function IntegrationsPage() {
   const [test, setTest] = useState<{ channel: string } | null>(null);
   const [member, setMember] = useState<MemberPick | null>(null);
   const saveQuiet = useMutation({ mutationFn: () => api.put('/messaging/settings', { ...data.settings, ...quiet }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); setQuiet(null); toast('success', 'Quiet hours saved'); } });
+  // promotional messages a day per channel ('' = no cap)
+  const [caps, setCaps] = useState<Record<string, string> | null>(null);
+  const saveCaps = useMutation({
+    mutationFn: () => api.put('/messaging/settings', { ...data.settings, dailyCaps: Object.fromEntries(Object.entries(caps!).map(([k, v]) => [k, v === '' ? null : Number(v)])) }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); setCaps(null); toast('success', 'Daily limits saved'); },
+    onError: (e) => toast('error', errMsg(e)),
+  });
+  const { data: templates } = useQuery({ queryKey: ['wa-templates'], queryFn: () => api.get<any[]>('/messaging/whatsapp/templates') });
+  const sync = useMutation({
+    mutationFn: () => api.post<{ count: number }>('/messaging/whatsapp/templates/sync'),
+    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['wa-templates'] }); toast('success', `${r.count} templates synced from Meta`); },
+    onError: (e) => toast('error', errMsg(e)),
+  });
   const sendTest = useMutation({
     mutationFn: () => api.post<any>('/messaging/test', { channel: test!.channel, memberId: member!.id }),
     onSuccess: (r) => { toast(r.status === 'failed' ? 'error' : 'success', r.status === 'queued' ? 'Queued: waiting in the outbox for manual sending' : r.status === 'failed' ? `Failed: ${r.error}` : `Test ${r.status}`); setTest(null); qc.invalidateQueries({ queryKey: ['integrations'] }); },
@@ -91,6 +104,8 @@ export function IntegrationsPage() {
   });
   if (!data) return <div className="page"><Skeleton h={400} /></div>;
   const q = quiet ?? data.settings;
+  const cap = caps ?? Object.fromEntries(['whatsapp', 'email'].map((ch) => [ch, data.settings.dailyCaps?.[ch] != null ? String(data.settings.dailyCaps[ch]) : '']));
+  const pv = data.providers;
   return (
     <div className="page">
       <div className="page-head"><div><h1>Integrations</h1><div className="sub">Messaging channels. Every message, from staff, campaigns or automations, goes through the same outbox.</div></div></div>
@@ -104,7 +119,41 @@ export function IntegrationsPage() {
         </section>
       ))}</div>
       <div className="grid g-2">
-        <Card title="Connect a gateway" icon={<PlugZap />} sub="Credentials live in the server environment and are never shown in the browser.">
+        <Card title="WhatsApp, straight to Meta" icon={<MessageCircle />} sub={pv.whatsapp.connected ? 'Connected to the WhatsApp Cloud API' : 'Not connected: its settings go in the server’s environment'}
+          actions={pv.whatsapp.connected && can('automations.manage') ? <Button size="sm" icon={<RefreshCw />} loading={sync.isPending} onClick={() => sync.mutate()}>Sync templates</Button> : undefined}>
+          <div className="stack" style={{ gap: 10, fontSize: 13.5 }}>
+            {!pv.whatsapp.connected && <pre className="code-block">{`WHATSAPP_TOKEN=…            # a permanent system-user token
+WHATSAPP_PHONE_NUMBER_ID=…
+WHATSAPP_BUSINESS_ACCOUNT_ID=…
+WHATSAPP_APP_SECRET=…       # checks Meta's reports
+WHATSAPP_VERIFY_TOKEN=…
+WHATSAPP_AUTH_TEMPLATE=…    # the app's sign-in codes`}</pre>}
+            <div className="faint" style={{ fontSize: 12.5 }}>Reports and “Stop” replies: register <code>{pv.whatsapp.webhook}</code> in Meta’s app settings{pv.whatsapp.webhookReady ? '' : ' (needs the app secret and verify token first)'}.</div>
+            {!templates?.length ? <div className="muted">No templates yet. Make them in WhatsApp Manager (an invitation is a Marketing template), then sync.</div> : (
+              <table className="tbl"><thead><tr><th>Template</th><th>Blanks</th><th>Status</th></tr></thead>
+                <tbody>{templates.map((t) => (
+                  <tr key={`${t.name}|${t.language}`}>
+                    <td><b>{t.name}</b> <span className="faint">· {t.language} · {t.category.toLowerCase()}</span><div className="faint" style={{ fontSize: 12, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.text}</div></td>
+                    <td className="num">{t.vars}{t.linkButton !== null ? ' + pass link' : ''}</td>
+                    <td><span className={`badge ${t.status === 'APPROVED' ? 'success' : t.status === 'REJECTED' ? 'danger' : 'warning'}`} style={{ textTransform: 'capitalize' }}>{t.status.toLowerCase()}</span></td>
+                  </tr>
+                ))}</tbody></table>
+            )}
+          </div>
+        </Card>
+        <Card title="Email through Amazon SES" icon={<Mail />} sub={pv.email.connected ? `Sending as ${pv.email.from}` : 'Not connected: its settings go in the server’s environment'}>
+          <div className="stack" style={{ gap: 10, fontSize: 13.5 }}>
+            {!pv.email.connected && <pre className="code-block">{`SES_REGION=ap-south-1
+SES_ACCESS_KEY_ID=…
+SES_SECRET_ACCESS_KEY=…
+EMAIL_FROM=LYFT <hello@your-domain>
+SES_CONFIGURATION_SET=…
+SES_SNS_TOPIC_ARNS=arn:aws:sns:…`}</pre>}
+            <div className="faint" style={{ fontSize: 12.5 }}>Bounces and spam complaints: subscribe <code>{pv.email.webhook}</code> to the configuration set’s SNS topic{pv.email.webhookReady ? '' : ' (list the topic in SES_SNS_TOPIC_ARNS first)'}. Bounced addresses are never emailed again; a complaint also opts the person out.</div>
+            <div className="faint" style={{ fontSize: 12.5 }}>Invitation passes and unsubscribe pages open at <code>{pv.passLinks}</code>.</div>
+          </div>
+        </Card>
+        <Card title="Connect a gateway" icon={<PlugZap />} sub="For SMS, or a provider other than Meta or Amazon. Credentials live in the server environment and are never shown in the browser.">
           <div className="stack" style={{ gap: 8, fontSize: 13.5 }}>
             <p className="muted">Any WhatsApp Business, SMS or email provider can be connected through an HTTPS endpoint (directly, or via a small adapter). Set these on the API server and restart it:</p>
             <pre className="code-block">{`MESSAGING_WHATSAPP_URL=https://…\nMESSAGING_WHATSAPP_TOKEN=…\nMESSAGING_WHATSAPP_PROVIDER=Your provider\n# likewise MESSAGING_SMS_* and MESSAGING_EMAIL_*`}</pre>
@@ -118,6 +167,14 @@ export function IntegrationsPage() {
             {quiet && <Button variant="primary" style={{ alignSelf: 'flex-end' }} loading={saveQuiet.isPending} onClick={() => saveQuiet.mutate()}>Save</Button>}
           </div>
           <div style={{ marginTop: 12 }}><Link to="/communication?tab=outbox" className="btn sm">Open the outbox</Link></div>
+        </Card>
+        <Card title="Daily limits" icon={<Gauge />} sub="Promotional messages a day. A new WhatsApp number has a daily limit Meta raises over time, and a new email domain needs warming up: 200, then 500, then 1,000 a day. Campaigns over the limit carry on the next day.">
+          <div className="row wrap" style={{ gap: 12 }}>
+            {(['whatsapp', 'email'] as const).map((ch) => (
+              <Field key={ch} label={`${CH[ch].label} a day`}><input className="input" type="number" min={0} placeholder="No limit" disabled={!can('automations.manage')} value={cap[ch]} onChange={(e) => setCaps({ ...cap, [ch]: e.target.value })} style={{ width: 140 }} /></Field>
+            ))}
+            {caps && <Button variant="primary" style={{ alignSelf: 'flex-end' }} loading={saveCaps.isPending} onClick={() => saveCaps.mutate()}>Save</Button>}
+          </div>
         </Card>
       </div>
       {test && (

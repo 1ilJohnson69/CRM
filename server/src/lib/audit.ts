@@ -30,6 +30,16 @@ export async function audit(db: Db, req: Request, entry: AuditEntry) {
   );
 }
 
+/** An audit entry with no staff member behind it: a provider's webhook (a "Stop" reply, a bounce) or a job. */
+export async function systemAudit(db: Db, orgId: string, entry: AuditEntry) {
+  await db.query(
+    `INSERT INTO audit_logs (organization_id, branch_id, actor_id, action, entity_type, entity_id, summary, before, after)
+     VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8)`,
+    [orgId, entry.branchId ?? null, entry.action, entry.entityType, entry.entityId ?? null, entry.summary,
+      entry.before === undefined ? null : JSON.stringify(entry.before), entry.after === undefined ? null : JSON.stringify(entry.after)],
+  );
+}
+
 export interface NotificationInput {
   orgId: string;
   branchId?: string | null;

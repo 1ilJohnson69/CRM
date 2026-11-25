@@ -37,6 +37,8 @@ import { loyaltyRouter, referralsRouter } from './modules/engagement/routes.js';
 import { eventsRouter } from './modules/events/routes.js';
 import { campaignsRouter } from './modules/marketing/campaigns.js';
 import { messagingRouter } from './modules/messaging/routes.js';
+import { webhooksRouter } from './modules/messaging/webhooks.js';
+import { invitationsPublicRouter } from './modules/marketing/invitations.js';
 import { automationsRouter } from './modules/automation/routes.js';
 import { reportsRouter } from './modules/reports/routes.js';
 
@@ -48,6 +50,8 @@ app.use(helmet({
 app.use(cors({ origin: config.corsOrigin }));
 // Fingerprint scanners (ZKTeco / eSSL push protocol) talk plain text at /iclock, outside /api.
 app.use('/iclock', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }), iclockRouter);
+// Meta's and Amazon's delivery reports read the raw, signed body: before the JSON parser.
+app.use('/api/webhooks', rateLimit({ windowMs: 60_000, limit: 1200, standardHeaders: true, legacyHeaders: false }), webhooksRouter);
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', limiter(60_000, 600, 'Too many requests. Try again in {wait}.'));
 
@@ -102,6 +106,9 @@ app.use('/api', staff);
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: { code: 'not_found', message: 'Endpoint not found' } });
 });
+
+// Invitation links (a person's pass at /i/…, unsubscribe at /u/…) and the pictures emails load (/brand/…).
+app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false, skip: (req) => !/^\/(i|u|brand)\//.test(req.path) }), invitationsPublicRouter);
 
 // In production the server also serves the built web app, so the CRM is one address (web/dist from `npm run build`).
 const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');

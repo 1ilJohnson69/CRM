@@ -45,7 +45,7 @@ async function profile(userId: string) {
        FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = $1`,
     [userId],
   );
-  const branches = await pool.query(`SELECT id, name, code FROM branches WHERE id = ANY($1) ORDER BY name`, [ctx.branchIds]);
+  const branches = await pool.query(`SELECT id, name, code, app_enabled FROM branches WHERE id = ANY($1) ORDER BY name`, [ctx.branchIds]);
   const org = await one(`SELECT id, name, currency, expiring_soon_days FROM organizations WHERE id = $1`, [ctx.orgId]);
   return {
     ...user,
@@ -57,6 +57,13 @@ async function profile(userId: string) {
     organization: org,
   };
 }
+
+// Whether this database holds the seed's demo staff, so a development sign-in page only offers them where they
+// exist. A practice copy of real members has its own owner login and none of the demo ones; never in production.
+authRouter.get('/demo', async (_req, res) => {
+  const row = config.isProd ? null : await one(`SELECT 1 FROM users WHERE kind = 'staff' AND lower(email) = 'murali@lyftgo.in' AND is_active`);
+  res.json({ demo: !!row });
+});
 
 // Staff and members sign in with the same endpoint: the CRM passes
 // client=crm and the Member App passes client=app.
