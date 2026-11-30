@@ -79,6 +79,21 @@ provider, every message still queued on it goes out, including old automation re
 Check it all before real sends: `cd server && npm run check:invitations` (stand-ins for both providers), then
 "Send a test to me" on the campaign.
 
+## Backups
+
+Supabase's free plan keeps no backups, so the server takes its own: `lyftgo-backup.timer` runs `backup.sh` nightly at
+02:30 India time, a `pg_dump` of the CRM's schema (`public`) to `/var/backups/lyftgo/` (14 nights kept) and, with
+`BACKUP_BUCKET` set in `crm.env`, a copy to that Lightsail bucket (`lyftgo-crm-backups`, Mumbai, the $1 plan; the
+instance is attached under the bucket's Permissions, Resource access, so no keys are stored). `setup-server.sh`
+installs it all. Run one now: `sudo systemctl start lyftgo-backup`. Restore a night:
+`pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" crm-YYYY-MM-DD.dump` (with `PGSSLMODE=verify-full`
+and `PGSSLROOTCERT` set as in `backup.sh`).
+
+## Public pages
+
+`deploy/public/` (the app's privacy policy, linked from the app and its store listings) is served by Caddy at
+`https://<domain>/privacy`; `deploy.sh` ships it with the rest.
+
 ## Every change after
 
 `deploy/deploy.sh ubuntu@<ip>`
