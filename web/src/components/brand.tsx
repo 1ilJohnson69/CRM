@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 
 /*
  * The LYFT mark and wordmark, redrawn from the brand file
@@ -64,7 +64,26 @@ export function LyftLockup({ sub, compact }: { sub?: string; compact?: boolean }
  *  - Dark mode: an aurora borealis over a mountain ridge, drawn and animated in CSS.
  * Glass panels sit on top and pick up its colour.
  */
+// The colour at the top of the screen, for browsers that tint their bars with theme-color (Chrome on Android, older
+// Safari): the sky photo's top edge on the sign-in page, the veiled sky in light mode, the aurora's top in dark mode.
+// The same colours as the .edge strips in lyft.css, which are what Safari 26 on an iPhone reads.
+const EDGE = { login: '#004480', light: '#ABC3D9', dark: '#02070D' };
+
+function useThemeColor(variant: 'app' | 'login') {
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const root = document.documentElement;
+    const apply = () => { meta.content = variant === 'login' ? EDGE.login : root.dataset.theme === 'light' ? EDGE.light : EDGE.dark; };
+    apply();
+    const watch = new MutationObserver(apply);
+    watch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => watch.disconnect();
+  }, [variant]);
+}
+
 export function Backdrop({ variant = 'app' }: { variant?: 'app' | 'login' }) {
+  useThemeColor(variant);
   return (
     <div className={`backdrop is-${variant}`} aria-hidden="true">
       <div className="sky-photo" />
@@ -83,6 +102,10 @@ export function Backdrop({ variant = 'app' }: { variant?: 'app' | 'login' }) {
           <div className="grain" />
         </div>
       )}
+      {/* Safari on an iPhone paints its status bar and toolbar in the colour it finds at the top and bottom edges of
+          the page's fixed layers. These thin strips give it the backdrop's own colour at each edge (see lyft.css). */}
+      <i className="edge top" />
+      <i className="edge bottom" />
     </div>
   );
 }

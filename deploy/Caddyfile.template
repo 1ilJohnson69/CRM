@@ -10,6 +10,11 @@ __DOMAIN__ {
 	reverse_proxy 127.0.0.1:4000
 }
 
+# www. goes to the bare domain (staff open the CRM at the bare domain itself, e.g. lyftgocrm.live).
+www.__DOMAIN__ {
+	redir https://__DOMAIN__{uri} permanent
+}
+
 # Plain http:// on port 80: only the fingerprint scanners use it. eSSL/ZKTeco scanners push punches (ADMS) to
 # /iclock over http and can't do TLS, so /iclock is served as is; everything else is sent to https.
 http://__DOMAIN__ {

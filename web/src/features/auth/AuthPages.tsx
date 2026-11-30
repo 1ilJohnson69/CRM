@@ -29,6 +29,8 @@ export function LoginPage() {
     setBusy(true);
     setError('');
     try {
+      // close the phone's keyboard before the dashboard draws (it would otherwise cover half of it)
+      (document.activeElement as HTMLElement | null)?.blur();
       await login(id, pw);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not sign in');
