@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { readFileSync } from 'node:fs';
 
 function required(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -7,6 +8,9 @@ function required(name: string, fallback?: string): string {
 }
 
 const isProd = process.env.NODE_ENV === 'production';
+
+const list = (v: string) => v.split(',').map((s) => s.trim()).filter(Boolean);
+const readIfSet = (file?: string) => (file ? readFileSync(file, 'utf8') : null);
 
 export const config = {
   isProd,
@@ -27,6 +31,22 @@ export const config = {
     policyVersion: process.env.APP_POLICY_VERSION ?? '2026-10',
     minAge: 18,
     dayPassDays: 7,
+  },
+  // Sign in with Apple and Google in the app. A token is accepted only if it was issued for one of the app's own ids
+  // (the audiences); with no Google client ids set, Google sign-in answers "not set up yet". The Apple key (a .p8 from
+  // the Apple Developer account, its id and the team id) lets the CRM revoke an Apple sign-in when the account is
+  // deleted, as Apple requires; without it sign-in still works and there is nothing stored to revoke.
+  signIn: {
+    appleAudiences: list(process.env.APPLE_AUDIENCES ?? 'com.lyftcommunity.go'),
+    googleAudiences: list(process.env.GOOGLE_CLIENT_IDS ?? ''),
+    appleClientId: process.env.APPLE_CLIENT_ID ?? 'com.lyftcommunity.go',
+    appleTeamId: process.env.APPLE_TEAM_ID || null,
+    appleKeyId: process.env.APPLE_KEY_ID || null,
+    applePrivateKey: (process.env.APPLE_PRIVATE_KEY ?? '').replace(/\\n/g, '\n') || readIfSet(process.env.APPLE_PRIVATE_KEY_FILE),
+    // the checks point these at stand-ins
+    appleJwksUrl: process.env.APPLE_JWKS_URL ?? 'https://appleid.apple.com/auth/keys',
+    appleAuthBase: (process.env.APPLE_AUTH_BASE ?? 'https://appleid.apple.com').replace(/\/$/, ''),
+    googleJwksUrl: process.env.GOOGLE_JWKS_URL ?? 'https://www.googleapis.com/oauth2/v3/certs',
   },
   // Messaging gateways are plain HTTPS webhooks so any WhatsApp/SMS/email
   // provider (or an adapter in front of one) can be plugged in. Secrets stay

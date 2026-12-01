@@ -199,6 +199,74 @@ function InvoicesTab({ m }: { m: any }) {
   );
 }
 
+const PROVIDER_LABEL: Record<string, string> = { apple: 'Apple', google: 'Google' };
+
+/**
+ * How the member gets into the LYFT GO app: by phone code, and any Apple IDs or Google accounts linked to them. The
+ * desk links an app account by typing the 6-digit code the member's app shows (Settings → My account → Link my
+ * membership → At the front desk), and unlinks one that was linked by mistake.
+ */
+function AppSignInCard({ m }: { m: any }) {
+  const { can } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [code, setCode] = useState('');
+  const s = m.app_sign_in ?? { linked_at: null, identities: [] };
+  const digits = code.replace(/\D/g, '');
+  const done = (msg: string) => { qc.invalidateQueries({ queryKey: ['member', m.id] }); toast('success', msg); };
+  const link = useMutation({
+    mutationFn: () => api.post(`/members/${m.id}/app-link`, { code: digits }),
+    onSuccess: () => { setCode(''); done(`${m.full_name.split(' ')[0]}'s app is linked. It opens their membership now.`); },
+    onError: (e) => toast('error', e instanceof ApiError ? e.message : 'Failed'),
+  });
+  const unlink = useMutation({
+    mutationFn: () => api.post(`/members/${m.id}/app-unlink`),
+    onSuccess: () => done('App unlinked'),
+    onError: (e) => toast('error', e instanceof ApiError ? e.message : 'Failed'),
+  });
+  const manage = can('members.credentials');
+  return (
+    <Card title="LYFT GO app sign-in" icon={<Smartphone />} sub={s.linked_at ? `Linked ${relative(s.linked_at)}` : 'Not linked yet'}>
+      <div className="stack">
+        <dl className="kv">
+          <dt>Phone code</dt><dd>{m.phone ?? 'No phone on record'}</dd>
+          {s.identities.map((i: any) => (
+            <span key={i.id} style={{ display: 'contents' }}>
+              <dt>{PROVIDER_LABEL[i.provider] ?? i.provider}</dt>
+              <dd>{i.email ?? 'Email hidden'}<span className="faint" style={{ fontSize: 12 }}> · used {relative(i.last_used_at)}</span></dd>
+            </span>
+          ))}
+        </dl>
+        {manage && (
+          <>
+            <Field label="Link their app" hint="In their app: Settings, then My account, then Link my membership, then At the front desk. The code lasts 10 minutes.">
+              <div className="row">
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="6-digit code"
+                  aria-label="App link code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 7))}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && digits.length === 6) link.mutate(); }}
+                  style={{ maxWidth: 160, letterSpacing: 2, fontVariantNumeric: 'tabular-nums' }}
+                />
+                <Button icon={<KeyRound />} disabled={digits.length !== 6} loading={link.isPending} onClick={() => link.mutate()}>Link app</Button>
+              </div>
+            </Field>
+            {(s.linked_at || s.identities.length > 0) && (
+              <div className="row">
+                <Button variant="danger" loading={unlink.isPending} onClick={() => { if (window.confirm(`Unlink the LYFT GO app from ${m.full_name}? Their Apple and Google sign-ins stop opening this membership. They can link again.`)) unlink.mutate(); }}>Unlink app</Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function AppTab({ m }: { m: any }) {
   const { can } = useAuth();
   const qc = useQueryClient();
@@ -215,6 +283,7 @@ function AppTab({ m }: { m: any }) {
   });
   return (
     <div className="grid g-2">
+      {m.branch_app_enabled !== false && <AppSignInCard m={m} />}
       <Card title="Member app account" icon={<Smartphone />}>
         <div className="stack">
           <dl className="kv">

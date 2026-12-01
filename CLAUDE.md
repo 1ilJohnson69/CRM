@@ -66,6 +66,27 @@ Phone code sign-in for everyone, at `/api/app/*`. Response shapes match the app'
   desk's record. A day pass stays, unlinked, so the free visit stays one per phone. Access tokens are stateless
   (15 min); the session ends with its refresh token. The public steps are `deploy/public/delete-account.html`
   (`/delete-account`, the Play Console's deletion link).
+- **Sign in with Apple and Google** (Dec 2026, the user's design: Apple and Google on the iPhone, Google on Android,
+  phone everywhere). `modules/app/providers.ts` checks ID tokens against Apple's and Google's published keys (no
+  SDKs): issuer, the app's audiences (`APPLE_AUDIENCES`, `GOOGLE_CLIENT_IDS`), expiry, and for Apple a nonce the CRM
+  issued (`GET /app/sign-in/nonce`, single use, 10 min). `app_identities` (migration 016) holds each Apple ID / Google
+  account against an app account; several per account ("Ways to sign in": `/app/identities/:provider`, `/remove`, never
+  the last way in).
+  - `POST /app/sign-in/:provider`: someone new becomes a guest **with no phone**; an identity seen before signs into its
+    account. Same answer shape as `/verify`.
+  - **A membership is found three ways** (`matchFor`): the account's phone; a **verified** email (never Apple relay)
+    matching the desk's `users.email`; or **at the desk**: the app's 6-digit code (`/app/link-code`, 10 min, plus a
+    claim token only the app has) typed on the member's page (`POST /members/:id/app-link`, `members.credentials`,
+    branch-scoped); the app then claims the member's session (`/app/link-code/claim`). `linkGuestToMember` does every
+    link (identities move to the member). `/members/:id/app-unlink` undoes it (identities deleted, Apple revoked).
+  - A guest adds a phone with a WhatsApp code (`/app/phone/*`); a phone already on another guest folds that guest in
+    (`foldGuest`). The day pass answers `needs-phone` without one (one per number). A no-phone guest's enquiry carries
+    the verified email.
+  - Apple: with `APPLE_TEAM_ID`, `APPLE_KEY_ID` and the .p8 (`APPLE_PRIVATE_KEY`/`_FILE`), the one-time code is traded
+    for a refresh token (sealed with the server's key) so deleting the account or unlinking **revokes it with Apple**
+    (Apple's rule). Without the key, sign-in still works.
+  - `npm run check:identities` (52) runs its own API on :4997 against stand-ins for both providers' keys and Apple's
+    token service. The member page's App tab has the "LYFT GO app sign-in" card (link by code, unlink).
 
 ## Bringing members over from the previous software
 
@@ -163,7 +184,7 @@ inactive clients get another, with a come-back offer, sent in waves (presets `en
 ## Verify
 
 - `npm run typecheck` (both halves).
-- `cd server && npm run check`: 87 end-to-end assertions through the running API. `npm run check:invitations`: 54 more for invitations (starts its own API). They cover branch boundaries, the
+- `cd server && npm run check`: 87 end-to-end assertions through the running API. `npm run check:invitations`: 54 more for invitations, `npm run check:identities`: 52 for Apple and Google sign-in (each starts its own API). They cover branch boundaries, the
   app sign-in, other-branch members as new, and day passes at the desk. The check resets and cleans up after itself.
 - `npm run seed` only fills what's missing on an existing database.
 - Look at UI changes in the browser (the user is usually signed in as the owner at :5173).

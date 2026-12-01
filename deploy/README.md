@@ -79,6 +79,16 @@ provider, every message still queued on it goes out, including old automation re
 Check it all before real sends: `cd server && npm run check:invitations` (stand-ins for both providers), then
 "Send a test to me" on the campaign.
 
+## Sign in with Apple and Google (the app)
+
+In `/etc/lyftgo/crm.env`, then `sudo systemctl restart lyftgo-crm`:
+- `GOOGLE_CLIENT_IDS`: the app's Google OAuth client ids, comma-separated (web, iOS and Android; not secrets). Without
+  them Google sign-in answers "not set up yet".
+- `APPLE_AUDIENCES` defaults to `com.lyftcommunity.go`.
+- For revoking Apple sign-ins when an account is deleted (Apple requires it): `APPLE_TEAM_ID` (PS9XB52JX5),
+  `APPLE_KEY_ID`, and the Sign in with Apple key as `APPLE_PRIVATE_KEY_FILE=/etc/lyftgo/apple-signin.p8` (mode 600,
+  owned by the service user). The key is the user's to download from the Apple Developer account and copy over.
+
 ## Backups
 
 Supabase's free plan keeps no backups, so the server takes its own: `lyftgo-backup.timer` runs `backup.sh` nightly at

@@ -13,7 +13,8 @@
     "check": "tsx src/checks/branches-and-app.ts",
     "import:yoactiv": "tsx src/db/import-yoactiv.ts",
     "bootstrap": "tsx src/db/bootstrap.ts",
-    "check:invitations": "tsx src/checks/invitations.ts"
+    "check:invitations": "tsx src/checks/invitations.ts",
+    "check:identities": "tsx src/checks/app-identities.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

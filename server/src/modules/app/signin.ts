@@ -12,6 +12,7 @@ import { addToDate, isoDate, today, uuid } from '../../lib/http.js';
 import { issueSession } from '../auth/routes.js';
 import { sendDirect } from '../messaging/service.js';
 import { APP_BRANCH_ONLY, memberAppAllowed } from './access.js';
+import { appleRefreshToken, issueNonce, revokeApple, verifyIdToken, type Provider } from './providers.js';
 
 /*
  * LYFT GO app sign-in, for everyone.
@@ -69,6 +70,35 @@ async function appMemberFor(org: string, ten: string, db: Db = pool) {
     [org, ten], db);
 }
 
+/** The member of an app branch whose desk record carries one of these (verified) emails. */
+async function appMemberForEmail(org: string, emails: string[], db: Db = pool) {
+  if (!emails.length) return null;
+  return one(
+    `SELECT m.id, m.member_code, m.user_id, m.branch_id, u.full_name
+       FROM members m JOIN users u ON u.id = m.user_id JOIN branches b ON b.id = m.branch_id
+      WHERE m.organization_id = $1 AND b.app_enabled AND u.kind = 'member' AND u.is_active AND lower(u.email) = ANY($2)
+      ORDER BY m.created_at DESC LIMIT 1`,
+    [org, emails], db);
+}
+
+/**
+ * The desk's record an account is offered ("We found you"): the LYFT member with its phone number, else one whose
+ * email matches an email Apple or Google verified for it. Never one the person said "Not me" to.
+ */
+async function matchFor(userId: string, db: Db = pool) {
+  const u = await one(
+    `SELECT u.organization_id, u.phone, p.declined_member_id FROM users u LEFT JOIN app_profiles p ON p.user_id = u.id WHERE u.id = $1`,
+    [userId], db);
+  if (!u) return null;
+  const ten = tenDigits(u.phone);
+  const byPhone = ten ? await appMemberFor(u.organization_id, ten, db) : null;
+  if (byPhone && byPhone.id !== u.declined_member_id) return byPhone;
+  const emails = (await query(
+    `SELECT DISTINCT lower(email) AS e FROM app_identities WHERE user_id = $1 AND email_verified AND email IS NOT NULL`, [userId], db)).map((r) => r.e);
+  const byEmail = await appMemberForEmail(u.organization_id, emails, db);
+  return byEmail && byEmail.id !== u.declined_member_id ? byEmail : null;
+}
+
 async function membershipOf(memberId: string, db: Db = pool) {
   return one(
     `SELECT m.member_code, u.full_name, m.join_date, cm.plan_name, cm.start_date, cm.end_date, cm.status,
@@ -112,16 +142,17 @@ export async function accountFor(userId: string, db: Db = pool) {
   const ms = linked ? await membershipOf(u.member_id, db) : null;
   let match = null;
   if (ms) match = matchJson(ms);
-  else if (!linked && ten) {
-    const found = await appMemberFor(u.organization_id, ten, db);
-    if (found && found.id !== p?.declined_member_id) {
-      const fm = await membershipOf(found.id, db);
-      if (fm) match = matchJson(fm);
-    }
+  else if (!linked) {
+    const found = await matchFor(userId, db);
+    const fm = found ? await membershipOf(found.id, db) : null;
+    if (fm) match = matchJson(fm);
   }
   const pass = ten ? await one(`SELECT ${PASS_COLS} FROM day_passes WHERE organization_id = $1 AND phone = $2`, [u.organization_id, e164(ten)], db) : null;
+  const identities = await query(`SELECT id, provider, email FROM app_identities WHERE user_id = $1 ORDER BY created_at`, [userId], db);
   return {
     session: { provider: 'phone' as const, phone: ten },
+    // every way into this account: its phone number (a member's is the desk's) and the Apple IDs and Google accounts added
+    signIns: { phone: ten, identities: identities.map((i) => ({ id: i.id, provider: i.provider as Provider, email: i.email ?? null })) },
     consent: p?.consent_version ? { policyVersion: p.consent_version, offers: !!p.consent_offers, at: p.consented_at } : null,
     needsConsent: p?.consent_version !== config.app.policyVersion,
     about: p?.about ?? null,
@@ -136,7 +167,15 @@ export async function accountFor(userId: string, db: Db = pool) {
 }
 
 async function guestFor(org: string, phone: string) {
-  const found = await one(`SELECT id, is_active FROM users WHERE organization_id = $1 AND kind = 'guest' AND phone = $2`, [org, phone]);
+  const found = await one(
+    `SELECT u.id, u.is_active, p.merged_into FROM users u LEFT JOIN app_profiles p ON p.user_id = u.id
+      WHERE u.organization_id = $1 AND u.kind = 'guest' AND u.phone = $2`,
+    [org, phone]);
+  // a visitor account already folded into a member's (linked by email or at the desk): sign in as the member
+  if (found?.merged_into) {
+    const into = await one(`SELECT id FROM users WHERE id = $1 AND is_active`, [found.merged_into]);
+    if (into) return into.id as string;
+  }
   if (found) {
     if (!found.is_active) await pool.query(`UPDATE users SET is_active = true, updated_at = now() WHERE id = $1`, [found.id]);
     return found.id as string;
@@ -159,29 +198,45 @@ const GOAL_WORDS: Record<string, string> = {
 };
 const TIME_WORDS: Record<string, string> = { early: 'early morning', morning: 'morning', afternoon: 'afternoon', evening: 'evening', late: 'late evening' };
 
-/** A guest's enquiry in the app branch's pipeline: created once, then kept up to date. */
-async function upsertLead(c: PoolClient, req: Request, org: string, ten: string, profile: any, about: { name?: string; goal?: string; time?: string }) {
+/** The email Apple or Google verified for an account (not an Apple relay address), for its enquiry. */
+async function contactEmail(userId: string, db: Db = pool) {
+  const r = await one(
+    `SELECT email FROM app_identities WHERE user_id = $1 AND email_verified AND email IS NOT NULL AND email NOT LIKE '%@privaterelay.appleid.com'
+      ORDER BY created_at LIMIT 1`,
+    [userId], db);
+  return (r?.email as string | undefined) ?? null;
+}
+
+/**
+ * A guest's enquiry in the app branch's pipeline: created once, then kept up to date. It carries their phone number,
+ * or, for someone signed in with Apple or Google who hasn't added one, the email the provider verified.
+ */
+async function upsertLead(c: PoolClient, req: Request, org: string, ten: string | null, profile: any, about: { name?: string; goal?: string; time?: string }) {
   const branch = await appBranch(org, c);
   if (!branch) return null;
+  const email = await contactEmail(profile.user_id, c);
+  if (!ten && !email) return null;
   const name = about.name?.trim() || 'LYFT GO app visitor';
   const goal = about.goal ? GOAL_WORDS[about.goal] ?? null : null;
   const note = `Signed up in the LYFT GO app.${about.time ? ` Usually trains in the ${TIME_WORDS[about.time] ?? about.time}.` : ''}`;
   let lead = profile.lead_id ? await one(`SELECT id, stage FROM leads WHERE id = $1`, [profile.lead_id], c) : null;
-  if (!lead) {
+  if (!lead && ten) {
     lead = await one(
       `SELECT id, stage FROM leads WHERE organization_id = $1 AND branch_id = $2 AND stage NOT IN ('won', 'lost') AND ${TEN('phone')} = $3
         ORDER BY created_at DESC LIMIT 1`,
       [org, branch.id, ten], c);
   }
   if (lead) {
-    await c.query(`UPDATE leads SET full_name = $2, goal = COALESCE($3, goal), updated_at = now() WHERE id = $1`, [lead.id, name, goal]);
+    await c.query(
+      `UPDATE leads SET full_name = $2, goal = COALESCE($3, goal), phone = COALESCE(phone, $4), email = COALESCE(email, $5), updated_at = now() WHERE id = $1`,
+      [lead.id, name, goal, ten ? e164(ten) : null, email]);
   } else {
     const source = await one(`SELECT id FROM lead_sources WHERE organization_id = $1 AND name = 'LYFT GO app'`, [org], c);
     const top = await one(`SELECT COALESCE(min(position), 0) - 1 AS p FROM leads WHERE branch_id = $1 AND stage = 'new'`, [branch.id], c);
     lead = await one(
-      `INSERT INTO leads (organization_id, branch_id, full_name, phone, source_id, goal, notes, position, marketing_opt_out)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, stage`,
-      [org, branch.id, name, e164(ten), source?.id ?? null, goal, note, top!.p, profile.consent_offers === false], c);
+      `INSERT INTO leads (organization_id, branch_id, full_name, phone, email, source_id, goal, notes, position, marketing_opt_out)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, stage`,
+      [org, branch.id, name, ten ? e164(ten) : null, email, source?.id ?? null, goal, note, top!.p, profile.consent_offers === false], c);
     await c.query(`INSERT INTO lead_stage_history (lead_id, from_stage, to_stage, changed_by) VALUES ($1, NULL, 'new', NULL)`, [lead!.id]);
     await c.query(
       `INSERT INTO follow_ups (organization_id, branch_id, lead_id, type, purpose, due_at, notes, auto_generated)
@@ -212,19 +267,17 @@ const sendLimiter = limiter(10 * 60_000, 60, 'Too many codes requested from this
 const verifyLimiter = limiter(10 * 60_000, 120, 'Too many attempts from this network. Try again in {wait}.');
 const phoneBody = z.object({ phone: z.string().trim().min(10).max(16) });
 
-appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {
-  const ten = tenDigits(phoneBody.parse(req.body).phone);
-  if (!ten) throw badRequest('Enter a 10-digit mobile number');
-  const org = await orgId();
+/** Sends a sign-in code to +91 `ten` on WhatsApp, within the per-number limits. The app's SendResult shape. */
+async function sendCodeTo(org: string, ten: string) {
   const row = await one(
     `SELECT EXTRACT(EPOCH FROM (locked_until - now()))::int AS lock_left,
             ARRAY(SELECT EXTRACT(EPOCH FROM (now() - t))::int FROM unnest(sent_at) t WHERE t > now() - interval '10 minutes') AS ago
        FROM app_sign_in_codes WHERE organization_id = $1 AND phone = $2`,
     [org, e164(ten)]);
-  if (row?.lock_left > 0) return res.json({ ok: false, reason: 'rate-limited', retryIn: row.lock_left });
+  if (row?.lock_left > 0) return { ok: false, reason: 'rate-limited', retryIn: row.lock_left };
   const ago: number[] = row?.ago ?? [];
-  if (ago.length && Math.min(...ago) < 30) return res.json({ ok: false, reason: 'rate-limited', retryIn: 30 - Math.min(...ago) });
-  if (ago.length >= 3) return res.json({ ok: false, reason: 'rate-limited', retryIn: 600 - Math.max(...ago) });
+  if (ago.length && Math.min(...ago) < 30) return { ok: false, reason: 'rate-limited', retryIn: 30 - Math.min(...ago) };
+  if (ago.length >= 3) return { ok: false, reason: 'rate-limited', retryIn: 600 - Math.max(...ago) };
 
   const test = config.app.testPhones.includes(ten);
   const code = test ? config.app.testCode : String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -246,33 +299,49 @@ appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {
        locked_until = NULL,
        sent_at = ARRAY(SELECT t FROM unnest(app_sign_in_codes.sent_at) t WHERE t > now() - interval '10 minutes') || now()`,
     [org, e164(ten), codeHash(ten, code)]);
-  res.json({ ok: true, resendIn: 30 });
-});
+  return { ok: true, resendIn: 30 };
+}
 
-appSignInRouter.post('/verify', verifyLimiter, async (req, res) => {
-  const b = phoneBody.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }).parse(req.body);
-  const ten = tenDigits(b.phone);
-  if (!ten) throw badRequest('Enter a 10-digit mobile number');
-  const org = await orgId();
+/** Checks a code sent to +91 `ten`: 3 tries, then a 10-minute lock. `{ ok: true }` or the app's failure shape. */
+async function checkCode(org: string, ten: string, code: string): Promise<{ ok: true } | { ok: false; reason: string; [k: string]: unknown }> {
   const phone = e164(ten);
   // The app's demo input: a test number with 000000 behaves like an expired code.
-  if (config.app.testPhones.includes(ten) && b.code === '000000') return res.json({ ok: false, reason: 'expired' });
+  if (config.app.testPhones.includes(ten) && code === '000000') return { ok: false, reason: 'expired' };
   const row = await one(
     `SELECT code_hash, tries_left, (expires_at < now()) AS expired, EXTRACT(EPOCH FROM (locked_until - now()))::int AS lock_left
        FROM app_sign_in_codes WHERE organization_id = $1 AND phone = $2`,
     [org, phone]);
-  if (row?.lock_left > 0) return res.json({ ok: false, reason: 'locked', retryIn: row.lock_left });
-  if (!row?.code_hash || row.expired) return res.json({ ok: false, reason: 'expired' });
-  if (!sameText(codeHash(ten, b.code), row.code_hash)) {
+  if (row?.lock_left > 0) return { ok: false, reason: 'locked', retryIn: row.lock_left };
+  if (!row?.code_hash || row.expired) return { ok: false, reason: 'expired' };
+  if (!sameText(codeHash(ten, code), row.code_hash)) {
     const left = row.tries_left - 1;
     if (left <= 0) {
       await pool.query(`UPDATE app_sign_in_codes SET code_hash = NULL, tries_left = 3, locked_until = now() + interval '10 minutes' WHERE organization_id = $1 AND phone = $2`, [org, phone]);
-      return res.json({ ok: false, reason: 'locked', retryIn: 600 });
+      return { ok: false, reason: 'locked', retryIn: 600 };
     }
     await pool.query(`UPDATE app_sign_in_codes SET tries_left = $3 WHERE organization_id = $1 AND phone = $2`, [org, phone, left]);
-    return res.json({ ok: false, reason: 'wrong', triesLeft: left });
+    return { ok: false, reason: 'wrong', triesLeft: left };
   }
   await pool.query(`UPDATE app_sign_in_codes SET code_hash = NULL, tries_left = 3 WHERE organization_id = $1 AND phone = $2`, [org, phone]);
+  return { ok: true };
+}
+
+const codeBody = phoneBody.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+
+appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {
+  const ten = tenDigits(phoneBody.parse(req.body).phone);
+  if (!ten) throw badRequest('Enter a 10-digit mobile number');
+  res.json(await sendCodeTo(await orgId(), ten));
+});
+
+appSignInRouter.post('/verify', verifyLimiter, async (req, res) => {
+  const b = codeBody.parse(req.body);
+  const ten = tenDigits(b.phone);
+  if (!ten) throw badRequest('Enter a 10-digit mobile number');
+  const org = await orgId();
+  const phone = e164(ten);
+  const checked = await checkCode(org, ten, b.code);
+  if (!checked.ok) return res.json(checked);
 
   // A member who already confirmed the desk's record signs in as that member; anyone else as a guest.
   const member = await appMemberFor(org, ten);
@@ -287,6 +356,114 @@ appSignInRouter.post('/verify', verifyLimiter, async (req, res) => {
   const account = await accountFor(userId);
   res.json({ ok: true, ...tokens, needsConsent: account.needsConsent, match: account.match, about: account.about, linked: account.linked, photo: null, account });
 });
+
+// ----------------------------------------------------- Apple and Google --
+
+const PROVIDER_NAME: Record<Provider, string> = { apple: 'Apple ID', google: 'Google account' };
+const providerParam = z.enum(['apple', 'google']);
+const providerBody = z.object({
+  idToken: z.string().min(20).max(8000),
+  // Apple: the nonce the CRM issued (GET /sign-in/nonce), passed to Apple and sent back here
+  nonce: z.string().max(200).optional(),
+  // Apple gives the name only the first time, to the app, not in the token
+  name: z.string().trim().max(60).optional(),
+  // Apple: a one-time code, traded for a refresh token so the sign-in can be revoked if the account is deleted
+  authorizationCode: z.string().max(2000).optional(),
+});
+
+/** Keeps the Apple refresh token for revoking later. Best effort: sign-in never fails over it. */
+async function keepAppleToken(identityId: string, code?: string) {
+  if (!code) return;
+  try {
+    const sealed = await appleRefreshToken(code);
+    if (sealed) await pool.query(`UPDATE app_identities SET apple_refresh = $2 WHERE id = $1`, [identityId, sealed]);
+  } catch (e) {
+    console.error('Apple token exchange failed:', (e as Error).message);
+  }
+}
+
+appSignInRouter.get('/sign-in/nonce', verifyLimiter, (_req, res) => {
+  res.json({ nonce: issueNonce() });
+});
+
+/**
+ * Sign in with Apple or Google. Someone new becomes a visitor (a guest with no phone number yet); an Apple ID or
+ * Google account seen before signs straight into its account, a member's once it has been linked. The answer has the
+ * shape of /verify's, so the app's flow is the same after it: consent, then "We found you" (an email the provider
+ * verified matching the desk's record) or the "About you" questions.
+ */
+appSignInRouter.post('/sign-in/:provider', verifyLimiter, async (req, res) => {
+  const provider = providerParam.parse(req.params.provider);
+  const b = providerBody.parse(req.body);
+  const who = await verifyIdToken(provider, b.idToken, b.nonce);
+  const org = await orgId();
+  const found = await one(
+    `SELECT i.id, i.user_id, u.kind, u.is_active, u.full_name FROM app_identities i JOIN users u ON u.id = i.user_id
+      WHERE i.organization_id = $1 AND i.provider = $2 AND i.subject = $3`,
+    [org, provider, who.subject]);
+  let userId: string;
+  let identityId: string;
+  if (found) {
+    if (!found.is_active) throw forbidden('Your app access is paused. Ask at the front desk.');
+    if (found.kind === 'member' && !(await memberAppAllowed(found.user_id))) throw forbidden(APP_BRANCH_ONLY);
+    userId = found.user_id;
+    identityId = found.id;
+    await pool.query(
+      `UPDATE app_identities SET email = COALESCE($2, email), email_verified = CASE WHEN $2::text IS NULL THEN email_verified ELSE $3 END, last_used_at = now() WHERE id = $1`,
+      [identityId, who.email, who.emailVerified]);
+    if (b.name && found.kind === 'guest' && found.full_name === 'LYFT GO guest') {
+      await pool.query(`UPDATE users SET full_name = $2, updated_at = now() WHERE id = $1`, [userId, b.name]);
+    }
+  } else {
+    const made = await tx(async (c) => {
+      const u = await one(
+        `INSERT INTO users (organization_id, kind, full_name, phone, must_change_password) VALUES ($1, 'guest', $2, NULL, false) RETURNING id`,
+        [org, b.name || 'LYFT GO guest'], c);
+      const i = await one(
+        `INSERT INTO app_identities (organization_id, user_id, provider, subject, email, email_verified) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [org, u!.id, provider, who.subject, who.email, who.emailVerified], c);
+      return { userId: u!.id as string, identityId: i!.id as string };
+    });
+    ({ userId, identityId } = made);
+  }
+  if (provider === 'apple') await keepAppleToken(identityId, b.authorizationCode);
+  await pool.query(`UPDATE users SET last_login_at = now() WHERE id = $1`, [userId]);
+  const tokens = await issueSession(userId, org, 'app', req.get('user-agent'), req.ip);
+  const account = await accountFor(userId);
+  res.json({
+    ok: true, ...tokens, needsConsent: account.needsConsent, match: account.match, about: account.about, linked: account.linked, photo: null,
+    email: who.privateEmail ? null : who.email, account,
+  });
+});
+
+// --------------------------------------------- linking at the front desk --
+
+const linkHash = (s: string) => crypto.createHmac('sha256', config.jwtSecret).update(`app-link:${s}`).digest('hex');
+
+/**
+ * The app's side of "Link my membership" at the front desk: while its code is on screen the app asks here, with the
+ * claim token it was given, whether the desk has linked it yet. Once it has, the app gets the member's session.
+ */
+appSignInRouter.post('/link-code/claim', verifyLimiter, async (req, res) => {
+  const { claimToken } = z.object({ claimToken: z.string().min(20).max(100) }).parse(req.body);
+  const row = await one(
+    `SELECT user_id, organization_id, member_user_id, (linked_at IS NOT NULL AND linked_at > now() - interval '1 day') AS linked, (expires_at < now()) AS expired
+       FROM app_link_codes WHERE claim_hash = $1`,
+    [linkHash(claimToken)]);
+  if (!row) return res.json({ linked: false, expired: true });
+  if (!row.linked) return res.json({ linked: false, expired: row.expired });
+  await pool.query(`DELETE FROM app_link_codes WHERE user_id = $1`, [row.user_id]);
+  const tokens = await issueSession(row.member_user_id, row.organization_id, 'app', req.get('user-agent'), req.ip);
+  res.json({ linked: true, ...tokens, account: await accountFor(row.member_user_id) });
+});
+
+/** The desk's side: the live code typed on a member's page. Returns the visitor account it belongs to, or null. */
+export async function guestForLinkCode(org: string, code: string, db: Db = pool) {
+  return one(
+    `SELECT l.user_id, u.full_name FROM app_link_codes l JOIN users u ON u.id = l.user_id
+      WHERE l.organization_id = $1 AND l.code_hash = $2 AND l.expires_at > now() AND l.linked_at IS NULL AND u.kind = 'guest' AND u.is_active`,
+    [org, linkHash(code)], db);
+}
 
 // ---------------------------------------------------------------- account --
 
@@ -351,8 +528,7 @@ appAccountRouter.post('/about', async (req, res) => {
     await c.query(`UPDATE app_profiles SET about = $2, updated_at = now() WHERE user_id = $1`, [ctx.userId, JSON.stringify(saved)]);
     if (ctx.kind === 'guest') {
       await c.query(`UPDATE users SET full_name = $2, updated_at = now() WHERE id = $1`, [ctx.userId, about.name]);
-      const ten = tenDigits(u!.phone);
-      if (ten) await upsertLead(c, req, ctx.orgId, ten, p, saved);
+      await upsertLead(c, req, ctx.orgId, tenDigits(u!.phone), p, saved);
     } else if (ctx.memberId && about.birthday) {
       await c.query(`UPDATE members SET date_of_birth = COALESCE(date_of_birth, $2), updated_at = now() WHERE id = $1`, [ctx.memberId, about.birthday]);
     }
@@ -360,56 +536,167 @@ appAccountRouter.post('/about', async (req, res) => {
   res.json(await accountFor(ctx.userId));
 });
 
-/** "We found you": a guest confirms the desk's record on their phone number and becomes that member. */
+type MemberRow = { id: string; member_code: string; user_id: string; branch_id: string; full_name: string };
+
+/**
+ * A visitor account becomes a member's: what they told the app comes with them (unless the member's record already
+ * has it), their Apple IDs and Google accounts now open the member's account, their enquiry is won, and the visitor
+ * account closes (its sessions end). `via` says how, for the audit trail.
+ */
+export async function linkGuestToMember(c: PoolClient, req: Request, org: string, guestId: string, member: MemberRow, via: 'app' | 'desk') {
+  const g = await profileOf(c, guestId, org);
+  await profileOf(c, member.user_id, org);
+  await c.query(
+    `UPDATE app_profiles SET linked_at = now(), declined_member_id = NULL,
+            consent_version = COALESCE(consent_version, $2), consent_offers = COALESCE(consent_offers, $3), consented_at = COALESCE(consented_at, $4),
+            about = COALESCE(about, $5), updated_at = now()
+      WHERE user_id = $1`,
+    [member.user_id, g.consent_version, g.consent_offers, g.consented_at, g.about]);
+  if (g.consent_offers != null) await c.query(`UPDATE members SET marketing_opt_out = $2 WHERE id = $1`, [member.id, !g.consent_offers]);
+  await c.query(`UPDATE app_identities SET user_id = $2 WHERE user_id = $1`, [guestId, member.user_id]);
+  await c.query(`UPDATE app_profiles SET merged_into = $2, updated_at = now() WHERE user_id = $1`, [guestId, member.user_id]);
+  await c.query(`UPDATE users SET is_active = false, updated_at = now() WHERE id = $1`, [guestId]);
+  await c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [guestId]);
+  if (g.lead_id) {
+    await c.query(
+      `UPDATE leads SET stage = 'won', converted_member_id = $2, converted_at = now(), stage_changed_at = now(), updated_at = now()
+        WHERE id = $1 AND stage NOT IN ('won', 'lost')`,
+      [g.lead_id, member.id]);
+  }
+  await audit(c, req, {
+    action: 'member.app_linked', entityType: 'member', entityId: member.id, branchId: member.branch_id,
+    summary: via === 'desk'
+      ? `${member.full_name} (${member.member_code})'s LYFT GO app was linked at the front desk`
+      : `${member.full_name} (${member.member_code}) signed in to the LYFT GO app`,
+  });
+}
+
+/** "We found you": a visitor confirms the desk's record offered to them (by phone or a verified email) and becomes that member. */
 appAccountRouter.post('/link', async (req, res) => {
   const { memberCode } = z.object({ memberCode: z.string().trim().min(2).max(20) }).parse(req.body);
   const ctx = auth(req);
   if (ctx.kind === 'member') return res.json({ account: await accountFor(ctx.userId) });
-  const guest = await one(`SELECT phone FROM users WHERE id = $1`, [ctx.userId]);
-  const ten = tenDigits(guest?.phone);
-  const member = ten ? await appMemberFor(ctx.orgId, ten) : null;
-  if (!member || member.member_code.toLowerCase() !== memberCode.toLowerCase()) throw notFound('Membership on this phone number');
-  await tx(async (c) => {
-    const g = await profileOf(c, ctx.userId, ctx.orgId);
-    await profileOf(c, member.user_id, ctx.orgId);
-    // What they told the app as a guest comes with them, unless the member record already has it.
-    await c.query(
-      `UPDATE app_profiles SET linked_at = now(), declined_member_id = NULL,
-              consent_version = COALESCE(consent_version, $2), consent_offers = COALESCE(consent_offers, $3), consented_at = COALESCE(consented_at, $4),
-              about = COALESCE(about, $5), updated_at = now()
-        WHERE user_id = $1`,
-      [member.user_id, g.consent_version, g.consent_offers, g.consented_at, g.about]);
-    if (g.consent_offers != null) await c.query(`UPDATE members SET marketing_opt_out = $2 WHERE id = $1`, [member.id, !g.consent_offers]);
-    await c.query(`UPDATE app_profiles SET merged_into = $2, updated_at = now() WHERE user_id = $1`, [ctx.userId, member.user_id]);
-    await c.query(`UPDATE users SET is_active = false, updated_at = now() WHERE id = $1`, [ctx.userId]);
-    await c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [ctx.userId]);
-    if (g.lead_id) {
-      await c.query(
-        `UPDATE leads SET stage = 'won', converted_member_id = $2, converted_at = now(), stage_changed_at = now(), updated_at = now()
-          WHERE id = $1 AND stage NOT IN ('won', 'lost')`,
-        [g.lead_id, member.id]);
-    }
-    await audit(c, req, {
-      action: 'member.app_linked', entityType: 'member', entityId: member.id, branchId: member.branch_id,
-      summary: `${member.full_name} (${member.member_code}) signed in to the LYFT GO app`,
-    });
-  });
+  const member = await matchFor(ctx.userId);
+  if (!member || member.member_code.toLowerCase() !== memberCode.toLowerCase()) throw notFound('Membership for this account');
+  await tx((c) => linkGuestToMember(c, req, ctx.orgId, ctx.userId, member as MemberRow, 'app'));
   const tokens = await issueSession(member.user_id, ctx.orgId, 'app', req.get('user-agent'), req.ip);
   res.json({ ...tokens, account: await accountFor(member.user_id) });
 });
 
-/** "Not me": the desk's record on this phone number isn't this person. Stop offering it. */
+/** "Not me": the desk's record offered to this account isn't this person. Stop offering it. */
 appAccountRouter.post('/not-me', async (req, res) => {
   const ctx = auth(req);
   if (ctx.kind !== 'guest') throw badRequest('Already signed in as a member');
-  const guest = await one(`SELECT phone FROM users WHERE id = $1`, [ctx.userId]);
-  const ten = tenDigits(guest?.phone);
-  const member = ten ? await appMemberFor(ctx.orgId, ten) : null;
+  const member = await matchFor(ctx.userId);
   await tx(async (c) => {
     await profileOf(c, ctx.userId, ctx.orgId);
     await c.query(`UPDATE app_profiles SET declined_member_id = $2, updated_at = now() WHERE user_id = $1`, [ctx.userId, member?.id ?? null]);
   });
   res.json(await accountFor(ctx.userId));
+});
+
+// ------------------------------------------- adding a phone, Apple or Google --
+
+/**
+ * Folds one visitor account into another, for when someone proves a phone number another visitor account already had
+ * (they signed in by phone before, then with Google): its answers, enquiry, day pass and sign-ins move over and it
+ * closes.
+ */
+async function foldGuest(c: PoolClient, org: string, fromId: string, intoId: string) {
+  const from = await profileOf(c, fromId, org);
+  await profileOf(c, intoId, org);
+  await c.query(
+    `UPDATE app_profiles SET consent_version = COALESCE(consent_version, $2), consent_offers = COALESCE(consent_offers, $3),
+            consented_at = COALESCE(consented_at, $4), about = COALESCE(about, $5), lead_id = COALESCE(lead_id, $6),
+            declined_member_id = COALESCE(declined_member_id, $7), updated_at = now()
+      WHERE user_id = $1`,
+    [intoId, from.consent_version, from.consent_offers, from.consented_at, from.about, from.lead_id, from.declined_member_id]);
+  await c.query(`UPDATE app_identities SET user_id = $2 WHERE user_id = $1`, [fromId, intoId]);
+  await c.query(`UPDATE day_passes SET user_id = $2 WHERE user_id = $1`, [fromId, intoId]);
+  await c.query(`UPDATE app_profiles SET merged_into = $2, lead_id = NULL, updated_at = now() WHERE user_id = $1`, [fromId, intoId]);
+  await c.query(`UPDATE users SET is_active = false, phone = NULL, updated_at = now() WHERE id = $1`, [fromId]);
+  await c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [fromId]);
+}
+
+/** A visitor signed in with Apple or Google adds their phone number (for the day pass, or to find their membership). */
+appAccountRouter.post('/phone/send-code', sendLimiter, async (req, res) => {
+  const ctx = auth(req);
+  if (ctx.kind !== 'guest') throw badRequest('Your number is the one the front desk has');
+  const ten = tenDigits(phoneBody.parse(req.body).phone);
+  if (!ten) throw badRequest('Enter a 10-digit mobile number');
+  res.json(await sendCodeTo(ctx.orgId, ten));
+});
+
+appAccountRouter.post('/phone/verify', verifyLimiter, async (req, res) => {
+  const ctx = auth(req);
+  if (ctx.kind !== 'guest') throw badRequest('Your number is the one the front desk has');
+  const b = codeBody.parse(req.body);
+  const ten = tenDigits(b.phone);
+  if (!ten) throw badRequest('Enter a 10-digit mobile number');
+  const checked = await checkCode(ctx.orgId, ten, b.code);
+  if (!checked.ok) return res.json(checked);
+  await tx(async (c) => {
+    const other = await one(`SELECT id FROM users WHERE organization_id = $1 AND kind = 'guest' AND phone = $2 AND id <> $3 FOR UPDATE`, [ctx.orgId, e164(ten), ctx.userId], c);
+    if (other) await foldGuest(c, ctx.orgId, other.id, ctx.userId);
+    await c.query(`UPDATE users SET phone = $2, updated_at = now() WHERE id = $1`, [ctx.userId, e164(ten)]);
+    // their enquiry (made with their email) gets the number too
+    await c.query(`UPDATE leads SET phone = COALESCE(phone, $2), updated_at = now() WHERE id = (SELECT lead_id FROM app_profiles WHERE user_id = $1)`, [ctx.userId, e164(ten)]);
+  });
+  res.json({ ok: true, account: await accountFor(ctx.userId) });
+});
+
+/** Ways to sign in: remove one, as long as another way in remains. Removing an Apple ID revokes it with Apple. */
+appAccountRouter.post('/identities/remove', async (req, res) => {
+  const { id } = z.object({ id: uuid }).parse(req.body);
+  const ctx = auth(req);
+  const row = await one(`SELECT id, apple_refresh FROM app_identities WHERE id = $1 AND user_id = $2`, [id, ctx.userId]);
+  if (!row) throw notFound('Sign-in');
+  const left = await one(
+    `SELECT (SELECT count(*) FROM app_identities WHERE user_id = $1 AND id <> $2)::int AS others, (SELECT phone IS NOT NULL FROM users WHERE id = $1) AS phone`,
+    [ctx.userId, id]);
+  if (!left!.others && !left!.phone) throw conflict('Add another way to sign in first, or delete your account.');
+  await pool.query(`DELETE FROM app_identities WHERE id = $1`, [id]);
+  await revokeApple(row.apple_refresh);
+  res.json(await accountFor(ctx.userId));
+});
+
+/** Ways to sign in: add an Apple ID or Google account to the signed-in account. */
+appAccountRouter.post('/identities/:provider', verifyLimiter, async (req, res) => {
+  const provider = providerParam.parse(req.params.provider);
+  const b = providerBody.parse(req.body);
+  const ctx = auth(req);
+  const who = await verifyIdToken(provider, b.idToken, b.nonce);
+  const existing = await one(`SELECT id, user_id FROM app_identities WHERE organization_id = $1 AND provider = $2 AND subject = $3`, [ctx.orgId, provider, who.subject]);
+  if (existing && existing.user_id !== ctx.userId) {
+    throw conflict(`This ${PROVIDER_NAME[provider]} is already used by another LYFT GO account. Sign in with it instead, or delete that account first.`);
+  }
+  const id = existing?.id ?? (await one(
+    `INSERT INTO app_identities (organization_id, user_id, provider, subject, email, email_verified) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [ctx.orgId, ctx.userId, provider, who.subject, who.email, who.emailVerified]))!.id;
+  if (provider === 'apple') await keepAppleToken(id, b.authorizationCode);
+  res.json(await accountFor(ctx.userId));
+});
+
+/**
+ * "Link my membership" at the front desk: a 6-digit code for 10 minutes, and a claim token only this app knows. Staff
+ * type the code on the member's page (POST /api/members/:id/app-link); the app then claims the member's session.
+ */
+appAccountRouter.post('/link-code', async (req, res) => {
+  const ctx = auth(req);
+  if (ctx.kind !== 'guest') throw badRequest('Your membership is already linked');
+  const claim = crypto.randomBytes(24).toString('base64url');
+  let code = '';
+  for (let i = 0; i < 20; i++) {
+    code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    const taken = await one(`SELECT 1 FROM app_link_codes WHERE organization_id = $1 AND code_hash = $2 AND expires_at > now() AND user_id <> $3`, [ctx.orgId, linkHash(code), ctx.userId]);
+    if (!taken) break;
+  }
+  await pool.query(
+    `INSERT INTO app_link_codes (user_id, organization_id, code_hash, claim_hash, expires_at) VALUES ($1,$2,$3,$4, now() + interval '10 minutes')
+     ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, claim_hash = EXCLUDED.claim_hash, expires_at = EXCLUDED.expires_at,
+       member_user_id = NULL, linked_at = NULL, created_at = now()`,
+    [ctx.userId, ctx.orgId, linkHash(code), linkHash(claim)]);
+  res.json({ code, claimToken: claim, expiresIn: 600 });
 });
 
 const REMOVED = 'Details removed: the person deleted their LYFT GO account';
@@ -450,13 +737,20 @@ async function removeGuest(c: PoolClient, userId: string) {
  */
 appAccountRouter.post('/delete-account', async (req, res) => {
   const ctx = auth(req);
+  // Apple sign-ins to revoke once the deletion has gone through (Apple requires it)
+  let apple: string[] = [];
   await tx(async (c) => {
     const u = await one(`SELECT id, kind, full_name FROM users WHERE id = $1 FOR UPDATE`, [ctx.userId], c);
     if (!u) throw notFound('Account');
     const merged = await query(`SELECT user_id FROM app_profiles WHERE merged_into = $1`, [u.id], c);
+    apple = (await query(
+      `SELECT apple_refresh FROM app_identities WHERE (user_id = $1 OR user_id = ANY($2)) AND apple_refresh IS NOT NULL`,
+      [u.id, merged.map((g) => g.user_id)], c)).map((r) => r.apple_refresh);
     for (const g of merged) await removeGuest(c, g.user_id);
     if (u.kind === 'member') {
       const m = await one(`SELECT id, member_code, branch_id FROM members WHERE user_id = $1`, [u.id], c);
+      await c.query(`DELETE FROM app_identities WHERE user_id = $1`, [u.id]);
+      await c.query(`DELETE FROM app_link_codes WHERE member_user_id = $1`, [u.id]);
       await c.query(`DELETE FROM app_profiles WHERE user_id = $1`, [u.id]);
       await c.query(`DELETE FROM sessions WHERE user_id = $1 AND client = 'app'`, [u.id]);
       await c.query(`DELETE FROM notifications WHERE recipient_id = $1 AND audience = 'member'`, [u.id]);
@@ -470,6 +764,7 @@ appAccountRouter.post('/delete-account', async (req, res) => {
       await systemAudit(c, ctx.orgId, { action: 'app.account_deleted', entityType: 'app_account', summary: 'A LYFT GO app visitor deleted their account' });
     }
   });
+  for (const t of apple) await revokeApple(t);
   res.status(204).end();
 });
 
@@ -478,7 +773,8 @@ appAccountRouter.post('/day-pass', async (req, res) => {
   const ctx = auth(req);
   const u = await one(`SELECT phone, full_name FROM users WHERE id = $1`, [ctx.userId]);
   const ten = tenDigits(u?.phone);
-  if (!ten) throw badRequest('Sign in with a phone number to claim a day pass');
+  // one free visit per phone number: someone signed in with Apple or Google adds theirs first
+  if (!ten) return res.json({ ok: false, reason: 'needs-phone' });
   if (ctx.kind === 'member' || (await appMemberFor(ctx.orgId, ten))) return res.json({ ok: false, reason: 'member' });
   const result = await tx(async (c) => {
     const existing = await one(`SELECT ${PASS_COLS} FROM day_passes WHERE organization_id = $1 AND phone = $2 FOR UPDATE`, [ctx.orgId, e164(ten)], c);

@@ -7,6 +7,8 @@ import { compileRules, segmentRules } from '../crm/segments.js';
 import { audit } from '../../lib/audit.js';
 import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { paginationSchema, paged, uuid } from '../../lib/http.js';
+import { guestForLinkCode, linkGuestToMember } from '../app/signin.js';
+import { revokeApple } from '../app/providers.js';
 
 export const membersRouter = Router();
 
@@ -106,7 +108,58 @@ membersRouter.get('/:id', can('members.read'), async (req, res) => {
       [id],
     ),
   ]);
-  res.json({ ...member, current_membership: current, balance, stats, app_sessions: sessions, lead_origin: origin ?? null });
+  res.json({ ...member, current_membership: current, balance, stats, app_sessions: sessions, lead_origin: origin ?? null, app_sign_in: await appSignInOf(member.user_id) });
+});
+
+/** How this member gets into the LYFT GO app: linked or not, and the Apple IDs and Google accounts that open it. */
+async function appSignInOf(userId: string) {
+  const [profile, identities] = await Promise.all([
+    one(`SELECT linked_at FROM app_profiles WHERE user_id = $1`, [userId]),
+    query(`SELECT id, provider, email, created_at, last_used_at FROM app_identities WHERE user_id = $1 ORDER BY created_at`, [userId]),
+  ]);
+  return { linked_at: profile?.linked_at ?? null, identities };
+}
+
+/**
+ * "Link my membership" at the front desk: the member shows the 6-digit code from their app and staff type it here.
+ * Their app account (however they signed in: phone, Apple or Google) becomes this member's.
+ */
+membersRouter.post('/:id/app-link', can('members.credentials'), async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const { code } = z.object({ code: z.string().trim().transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from their app')) }).parse(req.body);
+  const member = await loadMember(req, id);
+  if (!member.branch_app_enabled) throw badRequest(`The LYFT GO app isn't switched on for ${member.branch_name} members`);
+  if (!member.app_active) throw conflict('Their app access is switched off. Switch it on first.');
+  const ctx = auth(req);
+  await tx(async (c) => {
+    const guest = await guestForLinkCode(ctx.orgId, code, c);
+    if (!guest) throw notFound('A live code like that (codes last 10 minutes; ask them to open it again)');
+    await linkGuestToMember(c, req, ctx.orgId, guest.user_id, { id, member_code: member.member_code, user_id: member.user_id, branch_id: member.branch_id, full_name: member.full_name }, 'desk');
+    await c.query(`UPDATE app_link_codes SET member_user_id = $2, linked_at = now() WHERE user_id = $1`, [guest.user_id, member.user_id]);
+  });
+  res.json(await appSignInOf(member.user_id));
+});
+
+/**
+ * Unlink the app from this member (a mistake at the desk, or someone else's Google account): its Apple IDs and Google
+ * accounts stop opening the membership (Apple's are revoked) and its app sessions end. The member can link again.
+ */
+membersRouter.post('/:id/app-unlink', can('members.credentials'), async (req, res) => {
+  const id = uuid.parse(req.params.id);
+  const member = await loadMember(req, id);
+  const apple = await tx(async (c) => {
+    const tokens = (await query(`SELECT apple_refresh FROM app_identities WHERE user_id = $1 AND apple_refresh IS NOT NULL`, [member.user_id], c)).map((r) => r.apple_refresh);
+    await c.query(`DELETE FROM app_identities WHERE user_id = $1`, [member.user_id]);
+    await c.query(`UPDATE app_profiles SET linked_at = NULL, updated_at = now() WHERE user_id = $1`, [member.user_id]);
+    await c.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND client = 'app' AND revoked_at IS NULL`, [member.user_id]);
+    await audit(c, req, {
+      action: 'member.app_unlinked', entityType: 'member', entityId: id, branchId: member.branch_id,
+      summary: `LYFT GO app unlinked from ${member.full_name} (${member.member_code})`,
+    });
+    return tokens;
+  });
+  for (const t of apple) await revokeApple(t);
+  res.json(await appSignInOf(member.user_id));
 });
 
 membersRouter.patch('/:id', can('members.write'), async (req, res) => {
