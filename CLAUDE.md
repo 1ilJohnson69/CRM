@@ -45,7 +45,8 @@ Phone code sign-in for everyone, at `/api/app/*`. Response shapes match the app'
   - The front desk scans or types the pass (`/api/day-passes`, Front desk page). That moves the enquiry to Trial
     booked, then Trial completed.
 - Codes:
-  - Sent by `sendDirect` through the WhatsApp gateway (SMS as fallback). With no gateway, only test numbers work.
+  - Sent by `sendDirect` on WhatsApp only (the user's call, 1 Dec 2026: no SMS fallback), in the approved authentication
+    template (`WHATSAPP_AUTH_TEMPLATE`). With WhatsApp not connected, only test numbers work.
   - Test numbers: `APP_TEST_PHONES` / `APP_TEST_CODE`. In development these are the app's demo numbers with
     `123456`.
   - Limits: 3 tries, then a 10-minute lock; one send per 30 s and 3 per 10 minutes per number.
@@ -56,7 +57,15 @@ Phone code sign-in for everyone, at `/api/app/*`. Response shapes match the app'
   - 90000 00004 Ravi (Marripalem)
   - 90000 00005 Lakshmi (Simhachalam)
   - 90000 00002 Kiran (day pass used)
-- The app itself is **not switched over yet**: the user wants the Oppo/Realme bugs fixed first.
+- **The app is switched over** (1 Dec 2026) for sign-in, the account and the day pass; members' data still comes
+  from the app's stand-ins.
+- **Delete my account** (`POST /app/delete-account`, both stores require it in the app): a visitor's login, consent,
+  "About you" and the enquiry the app made (with its follow-ups and notes) are deleted, and their name is taken out of
+  the staff's notifications and the audit trail about it. A member's app account goes (consent, answers, app sessions,
+  the visitor account they started with) and their offers turn off; the membership, payments and visits stay as the
+  desk's record. A day pass stays, unlinked, so the free visit stays one per phone. Access tokens are stateless
+  (15 min); the session ends with its refresh token. The public steps are `deploy/public/delete-account.html`
+  (`/delete-account`, the Play Console's deletion link).
 
 ## Bringing members over from the previous software
 
@@ -154,7 +163,7 @@ inactive clients get another, with a come-back offer, sent in waves (presets `en
 ## Verify
 
 - `npm run typecheck` (both halves).
-- `cd server && npm run check`: 74 end-to-end assertions through the running API. `npm run check:invitations`: 54 more for invitations (starts its own API). They cover branch boundaries, the
+- `cd server && npm run check`: 87 end-to-end assertions through the running API. `npm run check:invitations`: 54 more for invitations (starts its own API). They cover branch boundaries, the
   app sign-in, other-branch members as new, and day passes at the desk. The check resets and cleans up after itself.
 - `npm run seed` only fills what's missing on an existing database.
 - Look at UI changes in the browser (the user is usually signed in as the owner at :5173).

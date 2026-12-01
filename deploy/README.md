@@ -91,8 +91,10 @@ and `PGSSLROOTCERT` set as in `backup.sh`).
 
 ## Public pages
 
-`deploy/public/` (the app's privacy policy, linked from the app and its store listings) is served by Caddy at
-`https://<domain>/privacy`; `deploy.sh` ships it with the rest.
+`deploy/public/` (the app's privacy policy and its account-deletion steps, linked from the app and its store
+listings) is served by Caddy at `https://<domain>/privacy` and `/delete-account`; `deploy.sh` ships it with the rest.
+A new page needs its path in the Caddyfile's `@pages` matcher (`Caddyfile.template`, then `/etc/caddy/Caddyfile` on
+the server and `sudo systemctl reload caddy`).
 
 ## Every change after
 

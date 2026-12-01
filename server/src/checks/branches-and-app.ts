@@ -64,6 +64,8 @@ async function resetAppState() {
   await pool.query(`DELETE FROM users WHERE kind = 'guest' AND phone = ANY($1)`, [phones]);
   await pool.query(`DELETE FROM app_profiles WHERE user_id IN (SELECT id FROM users WHERE phone = ANY($1))`, [phones]);
   await pool.query(`UPDATE users SET is_active = true WHERE kind = 'member' AND phone = ANY($1)`, [phones]);
+  // deleting a member's app account turns their offers off
+  await pool.query(`UPDATE members SET marketing_opt_out = false WHERE user_id IN (SELECT id FROM users WHERE kind = 'member' AND phone = ANY($1))`, [phones]);
 }
 
 /** Signs in to the app with a test number; returns the verify response. */
@@ -284,6 +286,41 @@ async function main() {
   check('…and the enquiry moves to Trial completed', lead?.stage === 'trial_completed', lead);
   r = await get('/app/account', (await appSignIn('9000000006')).accessToken);
   check('the app shows the pass as used today', r.body.trial?.usedOn === todayIst(), r.body.trial);
+
+  // ------------------------------------------------------------------ delete my account
+  console.log('\nDelete my account');
+  let del = await appSignIn('9000000006');
+  const guestId = (await one(`SELECT id FROM users WHERE kind = 'guest' AND phone = '+919000000006'`))!.id;
+  const leadId = (await one(`SELECT id FROM leads WHERE phone = '+919000000006'`))?.id;
+  r = await post('/app/delete-account', del.accessToken);
+  check('a visitor deletes their account', r.status === 204, r);
+  check('…their login, consent and answers are gone', !(await one(`SELECT 1 FROM users WHERE id = $1`, [guestId])) && !(await one(`SELECT 1 FROM app_profiles WHERE user_id = $1`, [guestId])));
+  check('…and the enquiry the app made, with its follow-ups', !!leadId && !(await one(`SELECT 1 FROM leads WHERE id = $1`, [leadId])) && !(await one(`SELECT 1 FROM follow_ups WHERE lead_id = $1`, [leadId])));
+  check('…the staff\'s notifications and the audit trail no longer name them',
+    !(await one(`SELECT 1 FROM notifications WHERE title ILIKE '%Check Visitor%'`)) &&
+    !(await one(`SELECT 1 FROM audit_logs WHERE entity_id = ANY($1) AND summary ILIKE '%Check Visitor%'`, [[leadId, passRow!.id]])));
+  check('…their session stops working', (await get('/app/account', del.accessToken)).status === 401 && (await post('/auth/refresh', null, { refreshToken: del.refreshToken })).status === 401);
+  const keptPass = await one(`SELECT user_id, lead_id, used_at FROM day_passes WHERE id = $1`, [passRow!.id]);
+  check('the used day pass stays, unlinked, so the free visit stays one per phone', keptPass?.user_id === null && keptPass.lead_id === null && !!keptPass.used_at, keptPass);
+  del = await appSignIn('9000000006');
+  check('signing in again starts over: consent needed, no answers', del.needsConsent === true && del.about === null, del);
+  await post('/app/consent', del.accessToken, { offers: true });
+  r = await post('/app/day-pass', del.accessToken);
+  check('…and the free visit can\'t be claimed again', r.body.ok === false && r.body.reason === 'already-used', r.body);
+
+  del = await appSignIn('7032028429');
+  r = await post('/app/delete-account', del.accessToken);
+  check('a member deletes their app account', r.status === 204, r);
+  const jm = await one(
+    `SELECT m.marketing_opt_out, u.is_active, (SELECT count(*) FROM memberships ms WHERE ms.member_id = m.id)::int AS periods,
+            (SELECT count(*) FROM app_profiles p WHERE p.user_id = u.id)::int AS profiles
+       FROM members m JOIN users u ON u.id = m.user_id WHERE m.member_code = 'LG-0412'`);
+  check('…the desk\'s record stays (membership, login for the desk), offers turn off, app details go', jm?.periods > 0 && jm.is_active && jm.marketing_opt_out && jm.profiles === 0, jm);
+  check('…the visitor account he started with goes too', !(await one(`SELECT 1 FROM users WHERE kind = 'guest' AND phone = '+917032028429'`)));
+  // access tokens are stateless (15 minutes, as after signing out): the session ends with its refresh token
+  check('…his app session can\'t be renewed', (await post('/auth/refresh', null, { refreshToken: del.refreshToken })).status === 401);
+  del = await appSignIn('7032028429');
+  check('signing in again: "We found you" once more', del.linked === false && del.match?.memberCode === 'LG-0412' && del.needsConsent === true, del);
   void owner;
 
   // ------------------------------------------------------------------ clean up

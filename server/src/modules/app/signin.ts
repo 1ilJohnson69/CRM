@@ -6,7 +6,7 @@ import { config } from '../../config.js';
 import { limiter } from '../../lib/limits.js';
 import { one, pool, query, tx, type Db } from '../../db/pool.js';
 import { auth, can, branchScope } from '../../lib/auth.js';
-import { audit, notify } from '../../lib/audit.js';
+import { audit, notify, systemAudit } from '../../lib/audit.js';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../../lib/errors.js';
 import { addToDate, isoDate, today, uuid } from '../../lib/http.js';
 import { issueSession } from '../auth/routes.js';
@@ -16,7 +16,8 @@ import { APP_BRANCH_ONLY, memberAppAllowed } from './access.js';
 /*
  * LYFT GO app sign-in, for everyone.
  *
- * Anyone signs in with a 6-digit code sent to their phone (WhatsApp, or SMS as a fallback).
+ * Anyone signs in with a 6-digit code sent on WhatsApp (an approved authentication template). WhatsApp only, the
+ * user's call (1 Dec 2026): no SMS fallback.
  * - A member of an app branch (LYFT) is offered the desk's record ("We found you"). Once they
  *   confirm it, they sign in as that member from then on and the existing /api/me routes serve them.
  * - Everyone else signs in as a guest: a user of kind 'guest', with no member record. That includes
@@ -232,7 +233,7 @@ appSignInRouter.post('/send-code', sendLimiter, async (req, res) => {
     const ref = `signin-${crypto.randomUUID()}`;
     let sent = false;
     try {
-      sent = (await sendDirect('whatsapp', e164(ten), text, ref, { code })) || (await sendDirect('sms', e164(ten), text, ref));
+      sent = await sendDirect('whatsapp', e164(ten), text, ref, { code });
     } catch {
       throw new HttpError(502, 'send_failed', "We couldn't send the code. Try again in a minute.");
     }
@@ -409,6 +410,67 @@ appAccountRouter.post('/not-me', async (req, res) => {
     await c.query(`UPDATE app_profiles SET declined_member_id = $2, updated_at = now() WHERE user_id = $1`, [ctx.userId, member?.id ?? null]);
   });
   res.json(await accountFor(ctx.userId));
+});
+
+const REMOVED = 'Details removed: the person deleted their LYFT GO account';
+
+/**
+ * A visitor's app account, gone: the login and its sessions (cascade), consent and "About you" (app_profiles,
+ * cascade), and the enquiry the app made for them with everything hanging off it (calls, follow-ups, notes). A
+ * desk's own enquiry the app attached to stays, and so does the day pass, unlinked: its code and number keep the
+ * free visit to one per phone. Names in the staff's notifications and the audit trail about them are removed.
+ */
+async function removeGuest(c: PoolClient, userId: string) {
+  const g = await one(
+    `SELECT u.phone, p.lead_id FROM users u LEFT JOIN app_profiles p ON p.user_id = u.id WHERE u.id = $1 AND u.kind = 'guest' FOR UPDATE OF u`,
+    [userId], c);
+  if (!g) return;
+  if (g.lead_id) {
+    const lead = await one(
+      `SELECT l.id FROM leads l JOIN lead_sources s ON s.id = l.source_id WHERE l.id = $1 AND s.name = 'LYFT GO app' AND l.stage <> 'won'`,
+      [g.lead_id], c);
+    if (lead) {
+      await c.query(`DELETE FROM notifications WHERE entity_type = 'lead' AND entity_id = $1`, [lead.id]);
+      await c.query(`UPDATE audit_logs SET summary = $2, before = NULL, after = NULL WHERE entity_id = $1`, [lead.id, REMOVED]);
+      await c.query(`DELETE FROM leads WHERE id = $1`, [lead.id]);
+    }
+  }
+  const passes = await query(`UPDATE day_passes SET user_id = NULL WHERE user_id = $1 RETURNING id`, [userId], c);
+  if (passes.length) await c.query(`UPDATE audit_logs SET summary = $2, before = NULL, after = NULL WHERE entity_id = ANY($1)`, [passes.map((p) => p.id), REMOVED]);
+  if (g.phone) await c.query(`DELETE FROM app_sign_in_codes WHERE phone = $1`, [g.phone]);
+  await c.query(`UPDATE audit_logs SET actor_id = NULL WHERE actor_id = $1`, [userId]);
+  await c.query(`DELETE FROM users WHERE id = $1`, [userId]);
+}
+
+/**
+ * "Delete my account" (both stores require it inside the app). A visitor's account goes entirely (removeGuest). A
+ * member's app account goes (login, sessions, consent, "About you", app notifications, and the visitor account they
+ * started with), and they're opted out of offers; their membership, payments and visits stay, as the desk's record
+ * (invoices are kept by law). Signing in again later starts over, at "We found you" for a member.
+ */
+appAccountRouter.post('/delete-account', async (req, res) => {
+  const ctx = auth(req);
+  await tx(async (c) => {
+    const u = await one(`SELECT id, kind, full_name FROM users WHERE id = $1 FOR UPDATE`, [ctx.userId], c);
+    if (!u) throw notFound('Account');
+    const merged = await query(`SELECT user_id FROM app_profiles WHERE merged_into = $1`, [u.id], c);
+    for (const g of merged) await removeGuest(c, g.user_id);
+    if (u.kind === 'member') {
+      const m = await one(`SELECT id, member_code, branch_id FROM members WHERE user_id = $1`, [u.id], c);
+      await c.query(`DELETE FROM app_profiles WHERE user_id = $1`, [u.id]);
+      await c.query(`DELETE FROM sessions WHERE user_id = $1 AND client = 'app'`, [u.id]);
+      await c.query(`DELETE FROM notifications WHERE recipient_id = $1 AND audience = 'member'`, [u.id]);
+      if (m) await c.query(`UPDATE members SET marketing_opt_out = true, updated_at = now() WHERE id = $1`, [m.id]);
+      await audit(c, req, {
+        action: 'member.app_deleted', entityType: 'member', entityId: m?.id, branchId: m?.branch_id,
+        summary: `${u.full_name}${m ? ` (${m.member_code})` : ''} deleted their LYFT GO app account`,
+      });
+    } else {
+      await removeGuest(c, u.id);
+      await systemAudit(c, ctx.orgId, { action: 'app.account_deleted', entityType: 'app_account', summary: 'A LYFT GO app visitor deleted their account' });
+    }
+  });
+  res.status(204).end();
 });
 
 /** Claim the free day pass: one visit, valid 7 days, one per phone number ever. Not for members. */

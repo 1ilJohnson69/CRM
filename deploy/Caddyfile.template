@@ -4,12 +4,13 @@
 	email __ACME_EMAIL__
 }
 
-# The CRM (web app + API) over HTTPS, and the app's public pages (privacy policy) straight from disk.
+# The CRM (web app + API) over HTTPS, and the app's public pages (privacy policy, account deletion) straight from disk.
 __DOMAIN__ {
 	encode gzip
-	handle /privacy {
+	@pages path /privacy /delete-account
+	handle @pages {
 		root * /srv/lyftgo-crm/public
-		rewrite * /privacy.html
+		rewrite * {path}.html
 		file_server
 	}
 	handle {
